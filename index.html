@@ -1,0 +1,1607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hierarchical Dexterous Manipulation</title>
+<meta name="description" content="Hierarchical Policy Learning for Dexterous Manipulation: Status and Future. A three-layer view of dexterous manipulation (System 2 / System 1 / System 0), the state of each layer and of data, and where the field should go next.">
+<meta property="og:title" content="Hierarchical Policy Learning for Dexterous Manipulation: Status and Future">
+<meta property="og:description" content="A three-layer view of dexterous manipulation policies, defined by responsibility and feedback loop, with the state of each layer, of data, and expected trends.">
+<meta property="og:image" content="assets/hand_sensors.png">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='7' fill='%238A3EC9'/%3E%3Crect x='3' y='12.5' width='26' height='7' fill='%232B50C8'/%3E%3Crect x='3' y='22' width='26' height='7' fill='%230E7A6E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script>
+/* theme is decided before first paint: ?theme=dark|light, then a saved choice, then the OS setting */
+(function () {
+  var d = document.documentElement, t = null;
+  d.classList.add('js');
+  var m = /[?&]theme=(dark|light)\b/.exec(location.search);
+  if (m) t = m[1];
+  else { try { t = localStorage.getItem('hpl-theme'); } catch (e) {} }
+  if (t === 'dark' || t === 'light') d.setAttribute('data-theme', t);
+  if (/[?&]static=1\b/.test(location.search)) d.classList.add('static');
+})();
+</script>
+<style>
+/* ================================================================ tokens */
+:root {
+  --bg: #F3F1EA; --bg2: #E8E5DA; --card: #FFFFFF; --text: #17181B; --strong: #0B0C0E; --muted: #5B6069;
+  --line: #D3CFC3; --edge: #15161A; --grid: rgba(20,22,26,.07);
+  --card-shadow: 6px 6px 0 0 #15161A;
+  --s2: #8A3EC9; --s1: #2B50C8; --s0: #0E7A6E; --hi: #FFB000; --bad: #D0342C; --ok: #13915C;
+  --s2-t: rgba(138,62,201,.11); --s1-t: rgba(43,80,200,.10); --s0-t: rgba(14,122,110,.11); --hi-t: rgba(255,176,0,.18);
+  --on-hi: #111;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --courier: 'Courier Prime', 'Courier New', Courier, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --wrap: 1240px;
+  --ease: cubic-bezier(.2,.7,.2,1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C0D10; --bg2: #121418; --card: #16181D; --text: #E6E7EA; --strong: #FFFFFF; --muted: #9CA2AC;
+    --line: #2A2D35; --edge: #454A55; --grid: rgba(255,255,255,.05);
+    --card-shadow: 6px 6px 0 0 #0C0D10, 6px 6px 0 1.5px #454A55;
+    --s2: #B98AF0; --s1: #7E9BFF; --s0: #33CFB8; --hi: #FFC233; --bad: #FF6A5E; --ok: #3DDC97;
+    --s2-t: rgba(185,138,240,.14); --s1-t: rgba(126,155,255,.13); --s0-t: rgba(51,207,184,.13); --hi-t: rgba(255,194,51,.16);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C0D10; --bg2: #121418; --card: #16181D; --text: #E6E7EA; --strong: #FFFFFF; --muted: #9CA2AC;
+  --line: #2A2D35; --edge: #454A55; --grid: rgba(255,255,255,.05);
+  --card-shadow: 6px 6px 0 0 #0C0D10, 6px 6px 0 1.5px #454A55;
+  --s2: #B98AF0; --s1: #7E9BFF; --s0: #33CFB8; --hi: #FFC233; --bad: #FF6A5E; --ok: #3DDC97;
+  --s2-t: rgba(185,138,240,.14); --s1-t: rgba(126,155,255,.13); --s0-t: rgba(51,207,184,.13); --hi-t: rgba(255,194,51,.16);
+  color-scheme: dark;
+}
+
+/* ================================================================ base */
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.65 var(--sans); overflow-x: clip; -webkit-font-smoothing: antialiased; transition: background-color .35s, color .35s; }
+img, svg, canvas { max-width: 100%; display: block; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--strong); text-decoration-color: var(--hi); }
+h1, h2, h3, h4, p, ul, ol, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--hi); outline-offset: 3px; }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 32px; }
+.narrow { max-width: 780px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+em { font-style: italic; }
+strong { color: var(--strong); font-weight: 600; }
+.mono { font-family: var(--mono); }
+.s2c { color: var(--s2); } .s1c { color: var(--s1); } .s0c { color: var(--s0); }
+.chip { padding: 0 .28em; border-radius: 3px; background: var(--hi); color: var(--on-hi); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.chip.s2 { background: var(--s2); color: #fff; } .chip.s1 { background: var(--s1); color: #fff; } .chip.s0 { background: var(--s0); color: #fff; }
+:root[data-theme="dark"] .chip.s2, :root[data-theme="dark"] .chip.s1, :root[data-theme="dark"] .chip.s0 { color: #0C0D10; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.s2, :root:not([data-theme="light"]) .chip.s1, :root:not([data-theme="light"]) .chip.s0 { color: #0C0D10; } }
+.cite { font: 500 .8em/1 var(--mono); color: var(--muted); white-space: nowrap; text-decoration: none; border-bottom: 1px dotted var(--muted); }
+a.cite:hover { color: var(--strong); border-bottom-color: var(--hi); }
+
+/* card with a hard offset shadow, like a label stuck on a figure */
+.card { background: var(--card); border: 1.5px solid var(--edge); box-shadow: var(--card-shadow); border-radius: 2px; }
+.btn { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; background: var(--card); color: var(--strong); border: 1.5px solid var(--edge); box-shadow: 3px 3px 0 var(--edge); padding: 8px 16px; font: 700 15px/1.2 var(--mono); transition: transform .15s var(--ease), box-shadow .15s var(--ease), background .15s; }
+.btn small { font: 500 11.5px/1 var(--mono); border: 1px solid currentColor; padding: 3px 5px; opacity: .8; }
+.btn:hover { background: var(--hi); color: #111; transform: translate(-2px,-2px); box-shadow: 5px 5px 0 var(--edge); }
+.btn svg { width: 16px; height: 16px; }
+
+/* reveal on scroll */
+.js .rv { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: var(--d, 0s); }
+.js .rv.in, .static .rv { opacity: 1; transform: none; }
+
+/* ================================================================ nav */
+.nav { position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: 58px; display: flex; align-items: center; gap: 18px; padding: 0 24px; font: 500 14px/1 var(--mono); transition: background .3s, border-color .3s; border-bottom: 1px solid transparent; }
+.nav.solid { background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom-color: var(--line); }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; color: var(--strong); opacity: 0; transform: translateY(-6px); transition: opacity .3s, transform .3s; white-space: nowrap; }
+.nav.solid .brand { opacity: 1; transform: none; }
+.brand-mark { display: grid; gap: 2px; width: 18px; }
+.brand-mark i { height: 4px; } .brand-mark i:nth-child(1) { background: var(--s2); } .brand-mark i:nth-child(2) { background: var(--s1); } .brand-mark i:nth-child(3) { background: var(--s0); }
+.nav-links { display: flex; gap: 2px; margin-left: auto; }
+.nav-links a { text-decoration: none; padding: 7px 9px; color: var(--muted); border-radius: 2px; position: relative; white-space: nowrap; }
+.nav-links a:hover { color: var(--strong); }
+.nav-links a.on { color: var(--strong); }
+.nav-links a.on::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 2px; background: var(--c, var(--hi)); }
+.icon-btn { width: 36px; height: 36px; display: grid; place-items: center; background: var(--card); border: 1.5px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); border-radius: 2px; flex: none; }
+.icon-btn:hover { background: var(--hi); color: #111; }
+.icon-btn svg { width: 17px; height: 17px; }
+.i-sun { display: none; }
+:root[data-theme="dark"] .i-sun { display: block; } :root[data-theme="dark"] .i-moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .i-sun { display: block; } :root:not([data-theme="light"]) .i-moon { display: none; } }
+.progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; }
+.progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--s2), var(--s1), var(--s0), var(--hi)); }
+.nav-cur { display: none; }
+
+/* ================================================================ hero */
+.hero { position: relative; min-height: min(100svh, 940px); display: flex; align-items: center; padding: 110px 0 64px; overflow: hidden; isolation: isolate; }
+.hero-bg { position: absolute; inset: -10%; z-index: -2; background:
+   radial-gradient(38% 46% at 18% 28%, var(--s2-t), transparent 70%),
+   radial-gradient(34% 44% at 82% 22%, var(--s1-t), transparent 70%),
+   radial-gradient(40% 48% at 70% 88%, var(--s0-t), transparent 70%);
+   animation: drift 22s ease-in-out infinite alternate; }
+@keyframes drift { 0% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(3%,-2%,0) scale(1.05); } 100% { transform: translate3d(-2%,2%,0) scale(1.02); } }
+.hero-grid { position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 48px 48px; -webkit-mask-image: radial-gradient(70% 70% at 50% 40%, #000 40%, transparent 100%); mask-image: radial-gradient(70% 70% at 50% 40%, #000 40%, transparent 100%); }
+.hero-in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 56px; align-items: center; width: 100%; }
+.kicker { font: 600 13px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.kicker::before { content: ''; width: 28px; height: 1.5px; background: currentColor; }
+h1 { margin-top: 22px; color: var(--strong); }
+.h1-a { display: block; font: 800 clamp(40px, 5.6vw, 82px)/.95 var(--mono); letter-spacing: -.035em; }
+.h1-b { display: block; margin-top: .45em; font: 600 clamp(20px, 2.2vw, 30px)/1.2 var(--mono); letter-spacing: -.015em; color: var(--text); }
+.h1-c { display: inline-block; margin-top: 18px; font: 700 clamp(16px, 1.6vw, 20px)/1 var(--mono); padding: 8px 12px; background: var(--strong); color: var(--bg); }
+.h1-c b { color: var(--hi); font-weight: 800; }
+.tagline { margin-top: 26px; max-width: 34em; font-size: 18px; color: var(--text); }
+.authors { margin-top: 26px; font: 500 15px/1.5 var(--mono); color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.authors b { color: var(--strong); font-weight: 600; }
+.authors img { height: 22px; width: auto; }
+.links { margin-top: 26px; display: flex; gap: 14px; flex-wrap: wrap; }
+.btn.off { opacity: .92; }
+
+/* the oscilloscope panel in the hero */
+.scope { position: relative; padding: 0; overflow: hidden; }
+.scope-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1.5px solid var(--edge); font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.live { display: inline-flex; align-items: center; gap: 8px; color: var(--strong); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: blink 1.2s steps(2, jump-none) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+.scope canvas { width: 100%; height: 400px; }
+.scope-foot { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 9px 14px 11px; border-top: 1px solid var(--line); font: 500 12px/1.4 var(--mono); color: var(--muted); }
+.lg { display: inline-flex; align-items: center; gap: 6px; }
+.lg i { width: 10px; height: 10px; display: inline-block; }
+.hero-hand { position: absolute; right: -60px; bottom: -40px; width: 330px; z-index: -1; opacity: .16; filter: grayscale(.3); pointer-events: none; will-change: transform; }
+
+/* tl;dr strip */
+.tldr { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg2); }
+.tldr-in { display: grid; grid-template-columns: repeat(3, 1fr); }
+.tl { padding: 28px 28px 26px; border-left: 1px solid var(--line); }
+.tl:first-child { border-left: 0; padding-left: 0; }
+.tl b { display: block; font: 800 clamp(34px, 3.6vw, 50px)/1 var(--mono); letter-spacing: -.03em; color: var(--strong); }
+.tl b small { font-size: .45em; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.tl > span { display: block; margin-top: 10px; font-size: 14.5px; line-height: 1.5; color: var(--muted); max-width: 32ch; }
+
+/* hand marquee */
+.marquee { overflow: hidden; padding: 30px 0 22px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.mq-track { display: flex; gap: 46px; width: max-content; animation: marquee 48s linear infinite; }
+.marquee:hover .mq-track { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+.mq-item { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 110px; }
+.mq-item img { height: 104px; width: auto; object-fit: contain; transition: transform .3s var(--ease); }
+.mq-item:hover img { transform: translateY(-6px) rotate(-3deg); }
+.mq-item span { font: 500 12px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.mq-cap { text-align: center; font: 500 13px/1.4 var(--mono); color: var(--muted); padding-bottom: 10px; }
+
+/* ================================================================ sections */
+section.sec { padding: clamp(72px, 11vw, 132px) 0 0; }
+.sec-head { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; align-items: start; margin-bottom: 40px; }
+.sec-n { font: 700 14px/1 var(--mono); color: var(--muted); padding-top: 14px; border-top: 3px solid var(--c, var(--strong)); }
+.sec-n span { display: block; margin-top: 8px; color: var(--c, var(--strong)); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+h2 { font: 800 clamp(32px, 4.4vw, 60px)/1.02 var(--mono); letter-spacing: -.035em; color: var(--strong); text-wrap: balance; }
+h2 .sub { display: block; margin-top: 12px; font: 600 clamp(17px, 1.6vw, 21px)/1.35 var(--mono); letter-spacing: -.01em; color: var(--muted); }
+h3 { font: 700 clamp(21px, 2vw, 26px)/1.2 var(--mono); letter-spacing: -.02em; color: var(--strong); }
+.lede { font-size: 19px; line-height: 1.6; max-width: 46em; }
+.prose p + p { margin-top: 16px; }
+.prose { max-width: 46em; }
+.body-indent { margin-left: 144px; }
+.statement { font: 700 clamp(24px, 2.8vw, 38px)/1.2 var(--mono); letter-spacing: -.025em; color: var(--strong); text-wrap: balance; max-width: 24em; }
+
+/* definition card */
+.defn { margin-top: 44px; padding: 26px 30px 26px; display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 26px; align-items: start; }
+.defn .defn-term { font: 700 13px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.defn-term b { display: block; margin-top: 6px; font-size: 22px; letter-spacing: -.01em; text-transform: none; color: var(--strong); line-height: 1.15; }
+.defn p { font-size: 18px; }
+
+/* why: analogy */
+.why-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; margin-top: 10px; }
+.analogy { position: relative; padding: 24px 22px 16px; }
+.an-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.an-fig { position: relative; display: flex; flex-direction: column; align-items: center; }
+.an-fig img { height: 250px; width: auto; }
+.an-img { position: relative; display: block; }
+.an-img svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.an-cap { margin-top: 12px; font: 700 13px/1.35 var(--courier); text-align: center; color: var(--strong); }
+.an-cap span { display: block; font-weight: 400; color: var(--muted); }
+.eq { margin-top: 18px; padding: 14px 12px; border-top: 1px dashed var(--line); text-align: center; font: 400 17px/1.5 'Times New Roman', Times, serif; color: var(--strong); overflow-x: auto; }
+.eq b { font-weight: 700; } .eq .hl { background: var(--hi-t); outline: 1.5px solid var(--hi); padding: 0 3px; border-radius: 2px; }
+.eq-note { font: 500 12px/1.4 var(--mono); color: var(--muted); margin-top: 4px; }
+.pts { display: grid; gap: 14px; margin-top: 24px; }
+.pt { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 12px; }
+.pt-n { width: 30px; height: 30px; display: grid; place-items: center; font: 800 14px/1 var(--mono); background: var(--strong); color: var(--bg); }
+.pt p { font-size: 16px; }
+.pulse-dot { transform-box: fill-box; transform-origin: center; animation: pdot 1.6s ease-out infinite; }
+@keyframes pdot { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+
+/* the hierarchy explorer */
+.explorer { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr); gap: 34px; align-items: stretch; margin-top: 8px; }
+.stack { padding: 14px 10px 6px; }
+.stack svg { width: 100%; height: auto; overflow: visible; }
+.stack text { font-family: var(--courier); }
+.band { cursor: pointer; }
+.band rect.bg { transition: fill-opacity .25s, stroke-width .25s; }
+.band:hover rect.bg, .band.on rect.bg { fill-opacity: .26; stroke-width: 3; }
+.band.dim { opacity: .58; }
+.band, .flow { transition: opacity .3s; }
+.flow-label { font-size: 13px; fill: var(--muted); }
+.dash-anim { stroke-dasharray: 6 7; animation: dash var(--dur, 1s) linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -26; } }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tab { border: 1.5px solid var(--edge); background: var(--card); padding: 8px 12px; font: 700 13px/1 var(--mono); border-radius: 2px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--c); border-color: var(--c); color: #fff; }
+:root[data-theme="dark"] .tab[aria-selected="true"] { color: #0C0D10; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tab[aria-selected="true"] { color: #0C0D10; } }
+.info { padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px; border-top: 6px solid var(--c, var(--edge)) !important; }
+.info .info-name { font: 800 30px/1 var(--mono); letter-spacing: -.03em; color: var(--c); }
+.info-role { font: 700 15px/1.3 var(--mono); color: var(--strong); margin-top: 6px; }
+.info p { font-size: 15.5px; }
+.kv { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 7px 12px; font-size: 14.5px; line-height: 1.45; }
+.kv dt { font: 700 11.5px/1.7 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kv dd { margin: 0; }
+.rate-meter { display: flex; align-items: center; gap: 10px; font: 700 14px/1 var(--mono); color: var(--strong); }
+.rate-meter .beat { width: 12px; height: 12px; border-radius: 50%; background: var(--c); animation: beat var(--p, 1s) ease-out infinite; }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 var(--c); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.fade-swap { animation: fadeSwap .35s var(--ease); }
+@keyframes fadeSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* boundary cards */
+.bounds { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 64px; }
+.bound { padding: 26px 28px 24px; }
+.bound-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 700 13px/1.3 var(--mono); }
+.bound-tag i { padding: 5px 8px; color: #fff; }
+.bound h3 { margin-top: 16px; }
+.bound .q { margin-top: 16px; padding: 14px 16px; background: var(--hi-t); border-left: 4px solid var(--hi); font: 600 16px/1.45 var(--mono); color: var(--strong); }
+.bound p { margin-top: 14px; font-size: 15.5px; }
+.verdicts { margin-top: 16px; display: grid; gap: 8px; }
+.verdict { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 10px; font-size: 14.5px; line-height: 1.45; align-items: start; }
+.verdict svg { width: 22px; height: 22px; }
+
+/* timing figure */
+.timing { margin-top: 64px; padding: 22px 24px 18px; }
+.fig-title { font: 700 16px/1.3 var(--mono); color: var(--strong); }
+.fig-sub { font: 400 14px/1.5 var(--sans); color: var(--muted); margin-top: 4px; max-width: 70ch; }
+.timing svg { margin-top: 14px; width: 100%; height: auto; }
+.hscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.hs-hint { display: none; font: 500 11.5px/1 var(--mono); color: var(--muted); margin-top: 6px; text-align: right; }
+.timing text { font-family: var(--courier); }
+
+/* where methods sit */
+.placer { margin-top: 64px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 34px; align-items: start; }
+.mchips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.mchip { border: 1.5px solid var(--edge); background: var(--card); padding: 9px 13px; font: 600 14px/1.2 var(--mono); border-radius: 2px; text-align: left; transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
+.mchip small { display: block; margin-top: 3px; font: 400 12px/1.3 var(--mono); color: var(--muted); }
+.mchip:hover { transform: translate(-2px,-2px); box-shadow: 3px 3px 0 var(--edge); }
+.mchip[aria-pressed="true"] { background: var(--strong); color: var(--bg); box-shadow: 3px 3px 0 var(--hi); }
+.mchip[aria-pressed="true"] small { color: inherit; opacity: .75; }
+.mini { padding: 16px; }
+.mini-row { position: relative; height: 54px; border: 1.5px dashed var(--line); margin-top: 8px; display: flex; align-items: center; padding: 0 14px; font: 700 14px/1.2 var(--courier); color: var(--muted); transition: background .35s, border-color .35s, color .35s; }
+.mini-row:first-of-type { margin-top: 0; }
+.mini-row.full { background: var(--c); border: 1.5px solid var(--c); color: #fff; }
+.mini-row.pd { background: repeating-linear-gradient(45deg, transparent 0 6px, var(--line) 6px 8px); border-style: solid; border-color: var(--line); color: var(--muted); }
+:root[data-theme="dark"] .mini-row.full { color: #0C0D10; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mini-row.full { color: #0C0D10; } }
+.mini-row em { margin-left: auto; font: 500 11px/1.2 var(--mono); font-style: normal; text-align: right; }
+.mini-note { margin-top: 12px; font-size: 14px; line-height: 1.5; min-height: 4.5em; }
+
+/* layer chapters */
+.chapter { position: relative; }
+.ch-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; padding-bottom: 26px; border-bottom: 1.5px solid var(--edge); margin-bottom: 40px; }
+.ch-num { font: 800 clamp(80px, 13vw, 190px)/.8 var(--mono); letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 2px var(--c); opacity: .9; }
+.ch-title .kicker { color: var(--c); }
+.ch-title h2 { margin-top: 12px; }
+.fam-grid { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 22px; margin-top: 34px; }
+.fam { padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 10px; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.fam:hover { transform: translate(-3px,-3px); box-shadow: 9px 9px 0 0 var(--c); }
+.fam .fam-k { font: 700 12px/1 var(--mono); color: var(--c); letter-spacing: .08em; text-transform: uppercase; display: flex; justify-content: space-between; }
+.fam h4 { font: 700 18px/1.25 var(--mono); color: var(--strong); letter-spacing: -.01em; }
+.fam p { font-size: 15px; line-height: 1.55; }
+.fam .ex { margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line); font: 500 12.5px/1.6 var(--mono); color: var(--muted); }
+.fam .stat, .stat { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 800 30px/1 var(--mono); color: var(--strong); letter-spacing: -.02em; }
+.stat small { font: 500 12.5px/1.35 var(--mono); color: var(--muted); letter-spacing: 0; max-width: 24ch; }
+.ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 34px; }
+.led { padding: 20px 22px; border-top: 4px solid var(--ok); background: var(--bg2); }
+.led.miss { border-top-color: var(--bad); }
+.led h4 { font: 700 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--strong); display: flex; align-items: center; gap: 8px; }
+.led ul { margin-top: 12px; display: grid; gap: 9px; }
+.led li { font-size: 15px; line-height: 1.5; padding-left: 18px; position: relative; }
+.led li::before { content: '+'; position: absolute; left: 0; font: 700 15px/1.5 var(--mono); color: var(--ok); }
+.led.miss li::before { content: '−'; color: var(--bad); }
+
+/* S0 ladder and gap map */
+.ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 30px; border: 1.5px solid var(--edge); background: var(--card); box-shadow: var(--card-shadow); }
+.rung { padding: 18px 18px 18px; border-left: 1.5px solid var(--edge); position: relative; }
+.rung:first-child { border-left: 0; }
+.rung-n { font: 800 13px/1 var(--mono); color: var(--s0); letter-spacing: .06em; }
+.rung h4 { margin-top: 10px; font: 700 16.5px/1.25 var(--mono); color: var(--strong); }
+.rung .loopon { margin-top: 8px; font: 500 12.5px/1.45 var(--courier); color: var(--muted); }
+.rung .loopon b { color: var(--s0); }
+.rung p { margin-top: 10px; font-size: 14.5px; line-height: 1.5; }
+.depth { height: 6px; margin-top: 14px; background: var(--line); position: relative; overflow: hidden; }
+.depth i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--s0); transition: width 1.2s var(--ease); transition-delay: var(--d, 0s); }
+.in .depth i, .static .depth i { width: var(--w); }
+.gapmap { margin-top: 40px; padding: 22px 24px 20px; }
+.gm { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.gm-h { font: 700 11.5px/1.3 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; align-self: end; }
+.gm-r { font: 700 13px/1.3 var(--mono); color: var(--strong); padding: 10px 8px 10px 0; align-self: center; }
+.gm-c { min-height: 96px; padding: 10px; background: var(--s0-t); display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; border: 1.5px solid transparent; }
+.gm-c span { font: 500 12.5px/1 var(--mono); padding: 5px 7px; background: var(--card); border: 1px solid var(--edge); white-space: nowrap; }
+.gm-c.gap { background: transparent; border: 1.5px dashed var(--hi); align-content: center; justify-content: center; position: relative; overflow: hidden; }
+.gm-c.gap::after { content: ''; position: absolute; inset: 0; background: var(--hi-t); animation: gapPulse 2.4s ease-in-out infinite; }
+@keyframes gapPulse { 50% { opacity: .15; } }
+.gm-c.gap b { position: relative; z-index: 1; font: 700 12.5px/1.3 var(--mono); color: var(--strong); text-align: center; }
+.gm-arrow { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; font: 600 12px/1 var(--mono); color: var(--muted); margin-top: 6px; }
+.gm-arrow::after { content: ''; flex: 1; height: 1.5px; background: linear-gradient(90deg, var(--line), var(--s0)); }
+
+/* bar comparisons */
+.bars { margin-top: 14px; display: grid; gap: 14px; }
+.bar-row { display: grid; grid-template-columns: 180px minmax(0,1fr) 92px; gap: 14px; align-items: center; }
+.bar-row .lab { font: 600 13.5px/1.3 var(--mono); color: var(--strong); }
+.bar-row .lab small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.bar-track { height: 26px; position: relative; background: var(--grid); }
+.axis-row .bar-track { background: none; height: 18px; border-top: 1px solid var(--line); }
+.axis-row .bar-track span { position: absolute; top: 4px; transform: translateX(-50%); font: 500 11px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.fam .axis-note { font: 500 12px/1.4 var(--mono); }
+.bar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 0 4px 4px 0; background: var(--c, var(--s0)); transition: width 1.4s var(--ease); transition-delay: var(--d, .1s); min-width: 3px; }
+.in .bar-fill, .static .bar-fill { width: var(--w); }
+.bar-row .val { white-space: nowrap; font: 800 18px/1 var(--mono); color: var(--strong); text-align: right; }
+.bar-row[data-tip] { cursor: default; }
+.tip { position: fixed; z-index: 80; pointer-events: none; padding: 8px 10px; background: var(--strong); color: var(--bg); font: 500 12.5px/1.4 var(--mono); max-width: 260px; opacity: 0; transition: opacity .15s; }
+.tip.on { opacity: 1; }
+.axis-note { margin-top: 10px; font: 500 12px/1.4 var(--mono); color: var(--muted); }
+
+/* S2 duo */
+.duo { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 26px; margin-top: 34px; }
+.lat { margin-top: 30px; padding: 22px 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 28px; align-items: center; }
+.lat-scale { position: relative; height: 80px; margin-top: 8px; }
+.lat-axis { position: absolute; left: 0; right: 0; top: 40px; height: 1.5px; background: var(--edge); }
+.lat-tick { position: absolute; top: 34px; width: 1.5px; height: 13px; background: var(--edge); }
+.lat-tick span { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font: 500 11px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.lat-band { position: absolute; top: 18px; height: 16px; border-radius: 2px; }
+.lat-band span { position: absolute; bottom: 20px; left: 0; font: 700 11.5px/1 var(--mono); white-space: nowrap; }
+
+/* data */
+.data-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 30px; align-items: stretch; }
+.big-ratio { padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+.big-ratio .num { font: 800 clamp(64px, 8vw, 118px)/.9 var(--mono); letter-spacing: -.05em; color: var(--strong); }
+.big-ratio .num em { font-style: normal; color: var(--hi); }
+.matrix { margin-top: 30px; padding: 22px 24px 20px; overflow-x: auto; }
+.mx { width: 100%; border-collapse: collapse; min-width: 560px; }
+.mx th, .mx td { padding: 12px 10px; text-align: center; border-bottom: 1px solid var(--line); }
+.mx thead th { font: 700 13px/1.2 var(--mono); }
+.mx tbody th { text-align: left; font: 600 14px/1.3 var(--mono); color: var(--strong); }
+.mx tbody th .src { display: flex; align-items: center; gap: 12px; }
+.mx tbody th img { width: 34px; height: 34px; }
+:root[data-theme="dark"] .mx tbody th img { filter: invert(1) hue-rotate(180deg) brightness(1.1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mx tbody th img { filter: invert(1) hue-rotate(180deg) brightness(1.1); } }
+.mx tbody th small { display: block; font: 400 12px/1.3 var(--mono); color: var(--muted); }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--c); }
+.dots i.f { background: var(--c); }
+.dots i.h { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); }
+.mx td .nt { display: block; margin-top: 5px; font: 500 11px/1.3 var(--mono); color: var(--muted); }
+.mx td.none { color: var(--muted); font: 500 12px/1 var(--mono); }
+
+/* views */
+.views { display: grid; gap: 0; margin-top: 10px; }
+.view { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 420px); gap: 34px; padding: 44px 0; border-top: 1.5px solid var(--edge); align-items: start; }
+.view-n { font: 800 15px/1 var(--mono); color: var(--muted); }
+.view-n b { display: block; font-size: 86px; line-height: .85; letter-spacing: -.06em; color: var(--strong); margin-top: 8px; }
+.view .statement { font-size: clamp(22px, 2.3vw, 31px); }
+.view .prose { margin-top: 18px; }
+.view .prose p { font-size: 16px; }
+.view-vis { padding: 20px 20px 16px; }
+.bn-stack { display: grid; gap: 10px; position: relative; }
+.bn-row { display: grid; grid-template-columns: 54px minmax(0,1fr); gap: 12px; align-items: center; }
+.bn-row b { font: 800 14px/1 var(--mono); color: var(--c); }
+.bn-bar { min-height: 44px; padding-top: 6px !important; padding-bottom: 6px !important; border: 1.5px solid var(--c); position: relative; display: flex; align-items: center; padding: 0 12px; font: 500 12.5px/1.25 var(--courier); color: var(--text); background: var(--t); }
+.bn-ring { position: absolute; left: 60px; width: 80%; height: 56px; top: 0; border: 3px solid var(--hi); box-shadow: 0 0 0 4px var(--hi-t), 0 0 26px var(--hi-t); pointer-events: none; transition: transform 1.1s var(--ease); }
+.bn-ring::after { content: 'BOTTLENECK'; position: absolute; right: 8px; top: -11px; background: var(--hi); color: #111; font: 800 10.5px/1 var(--mono); padding: 4px 6px; letter-spacing: .06em; }
+.bn-cap { margin-top: 14px; font: 500 12.5px/1.45 var(--mono); color: var(--muted); }
+.loop-vis svg { width: 100%; height: auto; }
+.loop-vis text { font-family: var(--courier); }
+
+/* outlook */
+.elems { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 10px; counter-reset: el; }
+.el { padding: 18px 16px 16px; position: relative; }
+.el .el-n { font: 800 34px/1 var(--mono); color: transparent; -webkit-text-stroke: 1.5px var(--strong); }
+.el h4 { margin-top: 10px; font: 700 15.5px/1.25 var(--mono); color: var(--strong); }
+.el p { margin-top: 8px; font-size: 14px; line-height: 1.5; }
+.el.key { background: var(--strong); color: var(--bg); border-color: var(--strong); }
+.el.key h4, .el.key p { color: var(--bg); }
+.el.key .el-n { -webkit-text-stroke-color: var(--hi); }
+.swap { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.swap-fig { padding: 22px; }
+.sw-s1 { padding: 16px; border: 2px solid var(--s1); background: var(--s1-t); font: 700 15px/1.3 var(--courier); color: var(--strong); text-align: center; }
+.sw-s1 small { display: block; font-weight: 400; color: var(--muted); }
+.sw-port { margin: 0 auto; width: 70%; height: 26px; border-left: 2px dashed var(--muted); border-right: 2px dashed var(--muted); position: relative; }
+.sw-port span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 600 11px/1 var(--mono); color: var(--muted); background: var(--card); padding: 2px 6px; white-space: nowrap; }
+.sw-slot { position: relative; height: 150px; overflow: hidden; border: 2px solid var(--s0); background: var(--s0-t); }
+.sw-cart { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 12px 18px; opacity: 0; transform: translateX(60px); transition: opacity .55s var(--ease), transform .55s var(--ease); }
+.sw-cart.on { opacity: 1; transform: none; transition-delay: .3s; }
+.sw-cart.out { opacity: 0; transform: translateX(-60px); transition-duration: .35s; transition-delay: 0s; }
+.sw-cart b { display: block; font: 700 16px/1.3 var(--courier); color: var(--strong); }
+.sw-cart span { display: block; font: 500 12.5px/1.4 var(--mono); color: var(--muted); }
+.sw-cart img { height: 124px; width: auto; }
+.oq { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 34px; margin-top: 50px; }
+.oq-item { padding-top: 16px; border-top: 1.5px solid var(--edge); }
+.oq-item h4 { font: 700 17px/1.3 var(--mono); color: var(--strong); }
+.oq-item p { margin-top: 8px; font-size: 15px; }
+
+/* cite + footer */
+.bib { position: relative; margin-top: 22px; padding: 48px 22px 20px; font: 500 13.5px/1.6 var(--mono); white-space: pre; overflow-x: auto; }
+.copy { position: absolute; top: 12px; right: 12px; border: 1.5px solid var(--edge); background: var(--bg2); padding: 5px 10px; font: 700 12px/1 var(--mono); }
+.copy:hover { background: var(--hi); color: #111; }
+footer { margin-top: clamp(72px, 10vw, 120px); padding: 34px 0 44px; border-top: 1.5px solid var(--edge); font: 500 13px/1.6 var(--mono); color: var(--muted); }
+footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+
+/* hero backdrop: mosaic of simulated hand-object loops, kept faint behind the text */
+.hero-mosaic { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.45) 38%, #000 70%), linear-gradient(to bottom, #000 70%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(100deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.45) 38%, #000 70%), linear-gradient(to bottom, #000 70%, transparent 100%); mask-composite: intersect; }
+.hero-mosaic video { position: absolute; top: 50%; left: 50%; width: 112%; min-width: 1200px; height: auto; transform: translate(-50%, -50%); opacity: .2; mix-blend-mode: multiply; filter: grayscale(.35) contrast(.9); }
+.hero-mosaic video.drift { animation: heroDrift 90s ease-in-out infinite alternate; }
+@keyframes heroDrift { from { transform: translate(-50%, -50%); } to { transform: translate(-46%, -51.5%); } }
+:root[data-theme="dark"] .hero-mosaic video { filter: invert(1) grayscale(.35) contrast(.9); mix-blend-mode: screen; opacity: .13; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero-mosaic video { filter: invert(1) grayscale(.35) contrast(.9); mix-blend-mode: screen; opacity: .13; } }
+@media (max-width: 860px) { .hero-mosaic video { width: auto; height: 100%; min-width: 0; } .hero-mosaic video { opacity: .14; } }
+/* ---------------------------------------------------------------- v2: light-reading layer */
+.pts-list { display: grid; gap: 10px; max-width: 44em; margin-top: 4px; }
+.pts-list li { position: relative; padding-left: 30px; font-size: 18px; line-height: 1.5; }
+.pts-list li::before { content: '→'; position: absolute; left: 0; top: 0; font: 700 17px/1.55 var(--mono); color: var(--c, var(--hi)); }
+.pts-list li b { color: var(--strong); font-weight: 650; }
+.pts-list.sm { margin-top: 16px; gap: 8px; }
+.pts-list.sm li { font-size: 16px; padding-left: 26px; }
+.take { font: 700 clamp(20px, 2vw, 27px)/1.25 var(--mono); letter-spacing: -.02em; color: var(--strong); text-wrap: balance; max-width: 30em; }
+.note-line { margin-top: 10px; font-size: 16px; color: var(--muted); }
+.hint { margin-top: 30px; font: 600 13px/1 var(--mono); color: var(--muted); letter-spacing: .04em; }
+.callout { margin-top: 16px; display: inline-block; padding: 8px 12px; border: 1.5px dashed var(--hi); font: 500 15px/1.4 var(--mono); color: var(--text); }
+.callout b { color: var(--strong); }
+.defn.body-indent { margin-left: 144px; }
+details.more { margin-top: 14px; }
+details.more summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font: 700 12.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 2px; transition: color .2s, border-color .2s, background .2s; user-select: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: '+'; font-size: 15px; color: var(--hi); transition: transform .25s var(--ease); display: inline-block; }
+details.more[open] summary::before { transform: rotate(45deg); }
+details.more summary:hover { color: var(--strong); border-color: var(--edge); }
+details.more[open] summary { color: var(--strong); }
+.more-body { margin-top: 12px; padding: 12px 0 2px 14px; border-left: 2px solid var(--hi); display: grid; gap: 10px; font-size: 15.5px; line-height: 1.6; animation: moreIn .35s var(--ease); }
+.more-body p { margin: 0; }
+@keyframes moreIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+sup.cr { font: 600 .62em/0 var(--mono); vertical-align: super; margin-left: 1px; white-space: nowrap; letter-spacing: 0; }
+sup.cr a { text-decoration: none; color: var(--s1); padding: 0 1px; }
+sup.cr a:hover { color: var(--strong); background: var(--hi-t); }
+.gm-c span sup.cr { font-size: .75em; }
+.refs { margin-top: 20px; columns: 2 420px; column-gap: 40px; font-size: 13.5px; line-height: 1.5; counter-reset: none; }
+.refs li { break-inside: avoid; display: grid; grid-template-columns: 38px minmax(0,1fr); gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; transition: background .4s; }
+.refs li:target { background: var(--hi-t); }
+.refs .rn { font: 700 12.5px/1.6 var(--mono); color: var(--muted); }
+.refs .rt { color: var(--strong); font-weight: 550; }
+.refs .rv2 { color: var(--muted); font-style: italic; }
+.refs a.rl { font: 500 12px/1 var(--mono); color: var(--s1); text-decoration: none; border-bottom: 1px dotted currentColor; white-space: nowrap; }
+#refs { padding-top: clamp(48px, 7vw, 80px); }
+@media (max-width: 860px) { .defn.body-indent { margin-left: 0; } .pts-list li { font-size: 16.5px; } }
+details.more .s-c, details.more[open] .s-o { display: none; }
+details.more[open] .s-c { display: inline; }
+/* v4: simulated analogy video */
+.an-vid video { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; background: #fff; border-radius: 2px; }
+.an-caps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.an-caps .an-cap { margin-top: 10px; }
+.an-src { margin-top: 10px; font: 400 12px/1.5 var(--mono); color: var(--muted); text-align: center; }
+.an-src span { white-space: nowrap; }
+.an-src i { display: inline-block; width: 11px; height: 11px; margin: 0 5px 0 12px; vertical-align: -1px; }
+.an-src .k-cone { background: #2fb39a; clip-path: polygon(50% 100%, 0 0, 100% 0); }
+.an-src .k-arr { background: #e0412f; clip-path: polygon(40% 100%, 40% 45%, 10% 45%, 50% 0, 90% 45%, 60% 45%, 60% 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .an-vid video { outline: 1.5px solid var(--line); } }
+:root[data-theme="dark"] .an-vid video { outline: 1.5px solid var(--line); }
+/* outlook trends (layout from v3, without its looping highlight) */
+.trends { margin: 30px 0 0 144px; padding: 18px 22px 16px; border: 1.5px solid var(--edge); background: var(--card); box-shadow: var(--card-shadow); }
+.tr-h { font: 700 12.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tr-list { margin-top: 12px; display: grid; gap: 2px; }
+.tr-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.45; }
+.tr-list li:first-child { border-top: 0; }
+.tr-list li b { font: 800 14px/1 var(--mono); color: var(--s1); padding: 5px 7px; border: 1.5px solid var(--s1); text-align: center; }
+@media (max-width: 860px) { .trends { margin-left: 0; } .tr-list li { font-size: 15px; grid-template-columns: 38px minmax(0,1fr); } }
+
+/* ================================================================ responsive */
+@media (max-width: 1100px) {
+  .nav-links { display: none; }
+  .nav-cur { display: inline-flex; margin-left: auto; font: 700 12.5px/1 var(--mono); padding: 6px 9px; background: var(--strong); color: var(--bg); white-space: nowrap; }
+  .hero-in { grid-template-columns: 1fr; gap: 44px; }
+  .elems { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .view { grid-template-columns: 110px minmax(0, 1fr); }
+  .view-vis { grid-column: 2; }
+}
+@media (max-width: 860px) {
+  .wrap { padding: 0 20px; }
+  .sec-head { grid-template-columns: 1fr; gap: 14px; }
+  .sec-n { max-width: 140px; }
+  .body-indent { margin-left: 0; }
+  .tldr-in { grid-template-columns: 1fr; }
+  .tl { border-left: 0; border-top: 1px solid var(--line); padding: 22px 0; }
+  .tl:first-child { border-top: 0; }
+  .defn { grid-template-columns: 1fr; gap: 12px; padding: 22px; }
+  .why-grid, .explorer, .bounds, .placer, .duo, .data-grid, .lat, .swap, .oq, .ledger { grid-template-columns: 1fr; }
+  .fam-grid { grid-template-columns: 1fr; }
+  .ladder { grid-template-columns: 1fr 1fr; }
+  .rung:nth-child(3) { border-left: 0; }
+  .rung:nth-child(n+3) { border-top: 1.5px solid var(--edge); }
+  .gm { grid-template-columns: 1fr 1fr; }
+  .gm-h { display: none; }
+  .gm-r { grid-column: 1 / -1; padding: 8px 0 0; }
+  .gm-c { min-height: 0; }
+  .gm-c::before { content: attr(data-h); display: block; width: 100%; font: 700 10.5px/1.2 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .gm-arrow { grid-column: 1 / -1; }
+  .view { grid-template-columns: 1fr; gap: 18px; padding: 34px 0; }
+  .view-vis { grid-column: auto; }
+  .view-n b { font-size: 60px; }
+  .elems { grid-template-columns: 1fr 1fr; }
+  .ch-hero { grid-template-columns: 1fr; }
+  .ch-num { order: -1; }
+  .bar-row { grid-template-columns: minmax(0,1fr) 78px; }
+  .bar-row .lab { grid-column: 1 / -1; }
+  .scope canvas { height: 360px; }
+  .hero { padding-top: 92px; }
+  .hero-hand { width: 220px; right: -70px; }
+  .an-fig img { height: 190px; }
+  .bib { font-size: 12px; }
+  .timing svg { min-width: 720px; }
+  .hs-hint { display: block; }
+  .lat-scale { height: 104px; }
+  .lat-band.mid span { bottom: 40px; }
+  .lat-axis { top: 72px; } .lat-tick { top: 66px; } .lat-band { top: 50px; }
+}
+@media (max-width: 480px) {
+  .elems { grid-template-columns: 1fr; }
+  .ladder { grid-template-columns: 1fr; }
+  .rung { border-left: 0 !important; }
+  .rung + .rung { border-top: 1.5px solid var(--edge); }
+  .gm { grid-template-columns: 1fr; }
+  .h1-a { font-size: 38px; }
+  .brand span { display: none; }
+  .sw-cart img { height: 96px; }
+  .lede { font-size: 17.5px; }
+}
+
+/* ================================================================ reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .js .rv { opacity: 1; transform: none; }
+  .depth i { width: var(--w); } .bar-fill { width: var(--w); }
+}
+</style>
+</head>
+<body>
+
+<!-- ================================================================ nav -->
+<header class="nav" id="nav">
+  <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Hierarchical Dexterity</span></a>
+  <nav class="nav-links" id="navLinks" aria-label="Sections">
+    <a href="#why">Why</a>
+    <a href="#layers">Layers</a>
+    <a href="#s0" style="--c: var(--s0)">System 0</a>
+    <a href="#s1" style="--c: var(--s1)">System 1</a>
+    <a href="#s2" style="--c: var(--s2)">System 2</a>
+    <a href="#data">Data</a>
+    <a href="#views">Views</a>
+    <a href="#refs">Refs</a>
+  </nav>
+  <span class="nav-cur" id="navCur" aria-hidden="true">Intro</span>
+  <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light or dark theme" title="Toggle theme">
+    <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+  </button>
+  <div class="progress" aria-hidden="true"><i id="progFill"></i></div>
+</header>
+
+<main>
+<!-- ================================================================ hero -->
+<section class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="hero-mosaic" aria-hidden="true"><video id="heroVid" muted loop playsinline preload="none" poster="assets/hero_mosaic_poster.jpg?v=2"><source src="assets/hero_mosaic.webm?v=2" type="video/webm"><source src="assets/hero_mosaic.mp4?v=2" type="video/mp4"></video></div>
+  <div class="wrap hero-in">
+    <div>
+      <p class="kicker">Survey · Dexterous manipulation</p>
+      <h1>
+        <span class="h1-a">Hierarchical Policy Learning</span>
+        <span class="h1-b">for Dexterous Manipulation</span>
+        <span class="h1-c">Status <b>&amp;</b> Future</span>
+      </h1>
+      <p class="authors"><img src="assets/shailab.png" alt="">Shanghai AI Laboratory · Blog</p>
+      <p class="links">
+        <a class="btn off" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/></svg>Paper <small>arXiv · coming soon</small></a>
+        <a class="btn" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>PDF</a>
+        <a class="btn" href="#layers">The three layers <small>↓</small></a>
+      </p>
+    </div>
+    <figure class="card scope rv" style="--d:.15s">
+      <div class="scope-head"><span class="live"><i></i>Control stack</span></div>
+      <canvas id="scope" aria-label="Animated schematic: System 2 issues sparse task events, System 1 emits overlapping action chunks, System 0 corrects at a fast rate, and slip events in the contact signal are absorbed by System 0 before the upper layers react." role="img"></canvas>
+      <figcaption class="scope-foot">
+        <span class="lg"><i style="background:var(--s2)"></i>commands flow down</span>
+        <span class="lg"><i style="background:var(--hi);border-radius:50%"></i>slip / contact event flows up</span>
+        <span class="lg"><i style="background:var(--s0)"></i>System 0 correction</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<div class="marquee" aria-label="Robot hands and the MANO human hand model">
+  <div class="mq-track" id="mq"></div>
+</div>
+<p class="mq-cap">Representative robot hands and the MANO human hand model.</p>
+
+<!-- ================================================================ why -->
+<section class="sec" id="why">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <p class="sec-n">01<span>Why layers</span></p>
+      <h2>A grasped object moves only through contact.</h2>
+    </div>
+    <ul class="pts-list body-indent rv">
+      <li>The hand is the principal end effector for <b>general embodied manipulation</b>, on humanoids and robot arms alike.</li>
+      <li>Robot hands have <b>6–22</b> actuated joints, none of which acts on the object directly; the object moves only through contacts that are made, broken and switched during a task.</li>
+    </ul>
+
+    <div class="card defn rv body-indent">
+      <p class="defn-term">Definition<b>Dexterous manipulation</b></p>
+      <p>Controlling an object through <strong>multiple, continually changing hand–object contacts</strong>.</p>
+    </div>
+
+    <div class="why-grid body-indent" style="margin-top:56px">
+      <div class="rv">
+        <p class="take">Grasped objects and legged robots share contact-driven dynamics.</p>
+        <ul class="pts-list sm">
+          <li>A robot's floating base and a grasped object have no actuator; both move only through contact forces<sup class="cr">[<a href="#r1" title="Modern Robotics: Mechanics, Planning, and Control">1</a>]</sup>.</li>
+          <li><b>The contact set is state.</b> Lifting a finger changes the grasp, like a footstep changes support.</li>
+        </ul>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body">
+            <p>Joint angles are not enough: the same pose can be a firm grasp or a slip; the difference is internal force<sup class="cr">[<a href="#r2" title="On the problem of decomposing grasp and manipulation forces in multiple whole-limb manipulation">2</a>]</sup>. That is why we borrow the layering from humanoid control<sup class="cr">[<a href="#r3" title="Helix: A Vision-Language-Action Model for Generalist Humanoid Control">3</a>,<a href="#r4" title="GR00T N1: An Open Foundation Model for Generalist Humanoid Robots">4</a>]</sup>.</p>
+            <p>Hands are harder than legs: the "base" changes with every object, finger actuators run near their force limits, and most of the hand has no sensors. Compliance helps passively<sup class="cr">[<a href="#r5" title="A Compliant, Underactuated Hand for Robust Manipulation">5</a>]</sup>, but not with unknown objects or fast contact switches.</p>
+          </div>
+        </details>
+      </div>
+      <figure class="card analogy rv" style="--d:.1s">
+        <div class="an-vid">
+          <video id="anVid" muted loop playsinline preload="metadata" poster="assets/analogy_poster.png" aria-label="Simulation: a Unitree G1 humanoid walks, its feet pushing on the ground; a Sharpa Wave hand pinches, lifts and turns a ball. Friction cones and force arrows mark every active contact.">
+            <source src="assets/analogy_loop.webm" type="video/webm">
+            <source src="assets/analogy_loop.mp4" type="video/mp4">
+          </video>
+          <div class="an-caps"><p class="an-cap">Floating base<span>pushed by foot contacts</span></p><p class="an-cap">Grasped object<span>pushed by finger contacts</span></p></div>
+        </div>
+        <p class="an-src"><span><i class="k-cone"></i>friction cone</span><span><i class="k-arr"></i>contact force</span></p>
+        <div class="eq" aria-label="M_o times object acceleration plus b_o equals G times contact forces plus external wrench">
+          <i>M</i><sub>o</sub> <i>ν̇</i><sub>o</sub> + <i>b</i><sub>o</sub> = <span class="hl"><i>G</i>(<i>q</i><sub>h</sub>, <i>x</i><sub>o</sub>) <i>f</i><sub><i>K</i></sub></span> + <i>w</i><sub>ext</sub>
+          <p class="eq-note">no torque term: only contact forces f on the active set K</p>
+        </div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ layers -->
+<section class="sec" id="layers">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <p class="sec-n">02<span>The framework</span></p>
+      <h2>Three layers with distinct responsibilities and update rates.</h2>
+    </div>
+    <ul class="pts-list body-indent rv">
+      <li><b class="s2c">System 2</b><sup class="cr">[<a href="#r6" title="Thinking, Fast and Slow">6</a>]</sup> selects the subtask, object and skill order (7–9&nbsp;Hz in Helix<sup class="cr">[<a href="#r3" title="Helix: A Vision-Language-Action Model for Generalist Humanoid Control">3</a>]</sup>, event-triggered in The Harness<sup class="cr">[<a href="#r7" title="The Harness: One Agent Harness for Anything that Acts">7</a>]</sup>).</li>
+      <li><b class="s1c">System 1</b> generates the hand motion for one skill, possibly including contact goals.</li>
+      <li><b class="s0c">System 0</b>, the execution layer, regulates contact location and force between System 1 updates.</li>
+    </ul>
+
+    <p class="hint body-indent rv">Click a layer →</p>
+    <div class="explorer" style="margin-top:18px">
+      <figure class="card stack rv">
+        <svg id="stackSvg" viewBox="0 0 640 600" role="group" aria-label="Interactive diagram of the three layers and the physical world">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+          </defs>
+          <g fill="none" stroke-width="2.2" stroke-linecap="round">
+            <path id="loop2" d="M520 75 H610 V540 H520" stroke="var(--s2)" class="dash-anim" style="--dur:3.2s" opacity=".75"/>
+            <path id="loop1" d="M520 235 H588 V530 H520" stroke="var(--s1)" class="dash-anim" style="--dur:1.1s" opacity=".8"/>
+            <path id="loop0" d="M520 395 H566 V520 H520" stroke="var(--s0)" class="dash-anim" style="--dur:.28s"/>
+          </g>
+          <g>
+            <circle r="5.5" fill="var(--s2)"><animateMotion dur="5s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#loop2"/></animateMotion></circle>
+            <circle r="5.5" fill="var(--s1)"><animateMotion dur="1.4s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#loop1"/></animateMotion></circle>
+            <circle r="5.5" fill="var(--s0)"><animateMotion dur=".42s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#loop0"/></animateMotion></circle>
+          </g>
+          <g stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)">
+            <line x1="200" y1="132" x2="200" y2="178"/>
+            <line x1="200" y1="292" x2="200" y2="338"/>
+            <line x1="200" y1="452" x2="200" y2="490"/>
+          </g>
+          <g stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ah)">
+            <line x1="380" y1="178" x2="380" y2="134"/>
+            <line x1="380" y1="338" x2="380" y2="294"/>
+          </g>
+          <g class="flow-label">
+            <text x="212" y="161">subgoal g<tspan font-size="10" dy="4">k</tspan></text>
+            <text x="212" y="321">action chunk a<tspan font-size="10" dy="4">t:t+H</tspan></text>
+            <text x="212" y="477">u<tspan font-size="10" dy="4">t</tspan><tspan dy="-4">: torque / joint targets</tspan></text>
+            <text x="392" y="161">progress · failure</text>
+            <text x="392" y="321">contact state (rare)</text>
+          </g>
+          <g class="band" data-l="2" tabindex="0" role="button" aria-label="System 2: task decision">
+            <rect class="bg" x="20" y="20" width="500" height="112" rx="3" fill="var(--s2)" fill-opacity=".12" stroke="var(--s2)" stroke-width="2"/>
+            <text x="38" y="70" font-size="21" font-weight="700" fill="var(--s2)">System 2 · Task decision</text>
+            <text x="38" y="95" font-size="16" fill="var(--text)">event-driven or periodic</text>
+          </g>
+          <g class="band" data-l="1" tabindex="0" role="button" aria-label="System 1: motion generation">
+            <rect class="bg" x="20" y="180" width="500" height="112" rx="3" fill="var(--s1)" fill-opacity=".12" stroke="var(--s1)" stroke-width="2"/>
+            <text x="38" y="230" font-size="21" font-weight="700" fill="var(--s1)">System 1 · Motion generation</text>
+            <text x="38" y="255" font-size="16" fill="var(--text)">action chunks · replanning 1–10 Hz</text>
+          </g>
+          <g class="band" data-l="0" tabindex="0" role="button" aria-label="System 0: contact execution">
+            <rect class="bg" x="20" y="340" width="500" height="112" rx="3" fill="var(--s0)" fill-opacity=".12" stroke="var(--s0)" stroke-width="2"/>
+            <text x="38" y="390" font-size="21" font-weight="700" fill="var(--s0)">System 0 · Contact execution</text>
+            <text x="38" y="415" font-size="16" fill="var(--text)">contact feedback · 20 Hz–1 kHz</text>
+          </g>
+          <g>
+            <rect x="20" y="494" width="500" height="70" rx="3" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="2 4"/>
+            <text x="38" y="524" font-size="16" font-weight="700" fill="var(--strong)">PHYSICAL WORLD</text>
+            <text x="38" y="547" font-size="14" fill="var(--muted)">hand · object · contacts · environment</text>
+            <g transform="translate(430 529)">
+              <circle r="7" fill="var(--hi)"/><circle r="7" fill="none" stroke="var(--hi)" stroke-width="2"><animate attributeName="r" values="7;22" dur="1s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1s" repeatCount="indefinite"/></circle>
+            </g>
+          </g>
+        </svg>
+      </figure>
+      <div class="rv" style="--d:.1s; display:flex; flex-direction:column; gap:16px">
+        <div class="tabs" role="tablist" aria-label="Choose a layer">
+          <button class="tab" role="tab" data-l="2" style="--c:var(--s2)" aria-selected="false">System 2</button>
+          <button class="tab" role="tab" data-l="1" style="--c:var(--s1)" aria-selected="false">System 1</button>
+          <button class="tab" role="tab" data-l="0" style="--c:var(--s0)" aria-selected="true">System 0</button>
+        </div>
+        <div class="card info" id="info" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <!-- boundaries -->
+    <div class="bounds">
+      <div class="card bound rv">
+        <p class="bound-tag"><i style="background:var(--s1)">S1</i>|<i style="background:var(--s0)">S0</i> separated by the feedback loop</p>
+        <p class="q">Between two commands from above, does it respond to contact feedback?</p>
+        <p>If so, it performs the function of System&nbsp;0, regardless of rate or architecture.</p>
+        <div class="verdicts">
+          <div class="verdict"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--ok)"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sim-RL in-hand policy<sup class="cr">[<a href="#r8" title="In-Hand Object Rotation via Rapid Motor Adaptation">8</a>]</sup></span></div>
+          <div class="verdict"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--bad)"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>VLA chunk replanned ~1×/s</span></div>
+          <div class="verdict"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--ok)"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tactile chunk correction (T-Rex)<sup class="cr">[<a href="#r9" title="T-rex: Tactile-reactive dexterous manipulation">9</a>]</sup></span></div>
+        </div>
+      </div>
+      <div class="card bound rv" style="--d:.1s">
+        <p class="bound-tag"><i style="background:var(--s2)">S2</i>|<i style="background:var(--s1)">S1</i> separated by responsibility</p>
+        <p class="q">Does it decide <em>which</em> skill comes next, or <em>how</em> one skill is executed?</p>
+        <p>Classify by the output, not by the module<sup class="cr">[<a href="#r4" title="GR00T N1: An Open Foundation Model for Generalist Humanoid Robots">4</a>,<a href="#r3" title="Helix: A Vision-Language-Action Model for Generalist Humanoid Control">3</a>]</sup>.</p>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body">
+            <p>A generated video plan that another policy executes is System&nbsp;2; future frames that produce the model's own actions are System&nbsp;1. We expect S2&nbsp;|&nbsp;S1 to blur, not S1&nbsp;|&nbsp;S0: the two loops differ 10–100× in time.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- timing figure -->
+    <figure class="card timing rv">
+      <p class="fig-title">Slip onset between two camera frames</p>
+      <p class="fig-sub">Over 200&nbsp;ms, tactile sensing detects the slip<sup class="cr">[<a href="#r10" title="SlipSense: Multimodal Tactile Learning for Low-Latency and Generalized Slip Detection">10</a>]</sup> before the next visual replanning step.</p>
+      <div class="hscroll"><svg id="timingSvg" viewBox="0 0 1000 300" aria-label="Timeline of sensing and control rates over 200 milliseconds with a slip event">
+        <g id="tRows"></g>
+        <g id="tSlip"></g>
+        <line id="tHead" x1="210" y1="18" x2="210" y2="262" stroke="var(--strong)" stroke-width="1.5"/>
+        <text id="tHeadLbl" x="214" y="16" font-size="13" fill="var(--strong)" font-weight="700">0 ms</text>
+      </svg></div>
+      <p class="hs-hint">scroll sideways →</p>
+    </figure>
+
+    <!-- where methods sit -->
+    <div class="placer">
+      <div class="rv">
+        <p class="take">Most existing methods merge or omit a layer.</p>
+        <p class="note-line">A common configuration is a learned System&nbsp;1 above a fixed-gain PD controller. Select a method family:</p>
+        <div class="mchips" id="mchips"></div>
+      </div>
+      <div class="card mini rv" style="--d:.1s" aria-live="polite">
+        <div class="mini-row" data-l="2" style="--c:var(--s2)">System 2 <em></em></div>
+        <div class="mini-row" data-l="1" style="--c:var(--s1)">System 1 <em></em></div>
+        <div class="mini-row" data-l="0" style="--c:var(--s0)">System 0 <em></em></div>
+        <p class="mini-note" id="miniNote"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ S0 -->
+<section class="sec chapter" id="s0" style="--c: var(--s0)">
+  <div class="wrap">
+    <div class="ch-hero rv">
+      <div class="ch-title">
+        <p class="kicker">03 · State of the field</p>
+        <h2>System 0: contact execution</h2>
+      </div>
+      <div class="ch-num" aria-hidden="true">S0</div>
+    </div>
+    <ul class="pts-list body-indent rv">
+      <li>Humanoid robots have a mature version of this layer in whole-body control<sup class="cr">[<a href="#r11" title="OmniH2O: Universal and Dexterous Human-to-Humanoid Whole-Body Teleoperation and Learning">11</a>]</sup>; dexterous hands do not yet.</li>
+    </ul>
+
+    <div class="ladder rv">
+      <div class="rung"><p class="rung-n">01 · IMPLICIT</p><p class="loopon">loop on <b>joint + object state</b></p><p>Sim-RL in-hand reorientation<sup class="cr">[<a href="#r12" title="Learning Dexterous In-Hand Manipulation">12</a>]</sup>, Rubik's cube<sup class="cr">[<a href="#r13" title="Solving Rubik&#x27;s Cube with a Robot Hand">13</a>]</sup>, Hora<sup class="cr">[<a href="#r8" title="In-Hand Object Rotation via Rapid Motor Adaptation">8</a>]</sup>.</p><div class="depth"><i style="--w:25%"></i></div></div>
+      <div class="rung"><p class="rung-n">02 · OBSERVE</p><p class="loopon">loop on <b>contact + object state</b></p><p>RotateIt<sup class="cr">[<a href="#r14" title="General In-Hand Object Rotation with Vision and Touch">14</a>]</sup>, AnyRotate<sup class="cr">[<a href="#r15" title="AnyRotate: Gravity-Invariant In-Hand Object Rotation with Sim-to-Real Touch">15</a>]</sup>, DexFLEX<sup class="cr">[<a href="#r16" title="DexFLEX: Contact-Aware Foundation Controller for Command-Guided Dexterity">16</a>]</sup>.</p><div class="depth"><i style="--w:50%;--d:.15s"></i></div></div>
+      <div class="rung"><p class="rung-n">03 · COMPLY</p><p class="loopon">loop on <b>force–motion relation</b></p><p>Impedance<sup class="cr">[<a href="#r17" title="Impedance Control: An Approach to Manipulation: Part I—Theory">17</a>]</sup>, T-Rex<sup class="cr">[<a href="#r9" title="T-rex: Tactile-reactive dexterous manipulation">9</a>]</sup>, HACo<sup class="cr">[<a href="#r18" title="HACo: Learning Haptic Active Compliance for Force-Aware Dexterous Manipulation">18</a>]</sup>.</p><div class="depth"><i style="--w:75%;--d:.3s"></i></div></div>
+      <div class="rung"><p class="rung-n">04 · CONTROL FORCE</p><p class="loopon">loop on <b>the desired force</b></p><p>Contact-implicit MPC<sup class="cr">[<a href="#r19" title="Contact-Implicit Model Predictive Control for Dexterous In-hand Manipulation: A Long-Horizon and Robust Approach">19</a>]</sup>; first learned grip-force command<sup class="cr">[<a href="#r20" title="Closing the Reality Gap: Zero-Shot Sim-to-Real Deployment for Dexterous Force-Based Grasping and Manipulation">20</a>]</sup>.</p><div class="depth"><i style="--w:100%;--d:.45s"></i></div></div>
+    </div>
+
+    <figure class="card gapmap rv">
+      <p class="fig-title">Reusable controllers close the loop on state; force-aware controllers remain task-specific</p>
+      
+      <div class="gm">
+        <span></span>
+        <span class="gm-h">01 · Implicit</span><span class="gm-h">02 · Observe</span><span class="gm-h">03 · Comply</span><span class="gm-h">04 · Force target</span>
+        <span class="gm-r">Reusable learning-based hand controller</span>
+        <div class="gm-c" data-h="01 · Implicit"><span>DexterityGen<sup class="cr">[<a href="#r21" title="DexterityGen: Foundation Controller for Unprecedented Dexterity">21</a>]</sup></span><span>TeleDexter<sup class="cr">[<a href="#r22" title="Towards Human-level Dexterous Teleoperation">22</a>]</sup></span><span>SimToolReal<sup class="cr">[<a href="#r23" title="SimToolReal: An Object-Centric Policy for Zero-Shot Dexterous Tool Manipulation">23</a>]</sup></span><span>Dex4D<sup class="cr">[<a href="#r24" title="Dex4D: Task-Agnostic Point Track Policy for Zero-Shot Dexterous Manipulation">24</a>]</sup></span></div>
+        <div class="gm-c" data-h="02 · Observe"><span>DexFLEX<sup class="cr">[<a href="#r16" title="DexFLEX: Contact-Aware Foundation Controller for Command-Guided Dexterity">16</a>]</sup></span><span>Dex-X<sup class="cr">[<a href="#r25" title="Dex-X: Learning Visual-Tactile Dexterous Manipulation From Human Videos with Simulated Interaction">25</a>]</sup></span></div>
+        <div class="gm-c gap" data-h="03 · Comply"><b>open: learned,<br>reusable &amp; force-aware</b></div>
+        <div class="gm-c gap" data-h="04 · Force target"><b>open: reusable<br>force-command layer</b></div>
+        <span class="gm-r">Task-specific policy or analytic controller</span>
+        <div class="gm-c" data-h="01 · Implicit"><span>Rubik's cube</span><span>Hora</span></div>
+        <div class="gm-c" data-h="02 · Observe"><span>RotateIt</span><span>AnyRotate</span></div>
+        <div class="gm-c" data-h="03 · Comply"><span>T-Rex</span><span>HACo</span><span>impedance</span></div>
+        <div class="gm-c" data-h="04 · Force target"><span>Zhao et al.</span><span>contact-implicit MPC</span></div>
+        <div class="gm-arrow">deeper contact handling</div>
+      </div>
+    </figure>
+
+      </div>
+</section>
+
+<!-- ================================================================ S1 -->
+<section class="sec chapter" id="s1" style="--c: var(--s1)">
+  <div class="wrap">
+    <div class="ch-hero rv">
+      <div class="ch-title">
+        <p class="kicker">04 · State of the field</p>
+        <h2>System 1: motion generation</h2>
+      </div>
+      <div class="ch-num" aria-hidden="true">S1</div>
+    </div>
+    <ul class="pts-list body-indent rv">
+      <li>Vision + proprioception in, wrist and finger action chunks out. Three families:</li>
+    </ul>
+
+    <div class="fam-grid">
+      <article class="card fam rv">
+        <p class="fam-k"><span>Specialist policies</span><span>a</span></p>
+        <h4>Task-specific policies</h4>
+        <div class="stat">74.4% <small>vs 16.7% when force control is removed (KineDex<sup class="cr">[<a href="#r26" title="KineDex: Learning Tactile-Informed Visuomotor Policies via Kinesthetic Teaching for Dexterous Manipulation">26</a>]</sup>)</small></div>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body"><p>Imitation from teleoperation or portable mocap (DexCap<sup class="cr">[<a href="#r27" title="DexCap: Scalable and Portable Mocap Data Collection System for Dexterous Manipulation">27</a>]</sup>), diffusion-style policies (DP3<sup class="cr">[<a href="#r28" title="3D Diffusion Policy: Generalizable Visuomotor Policy Learning via Simple 3D Representations">28</a>]</sup>), real-world residual RL<sup class="cr">[<a href="#r29" title="Residual Off-Policy RL for Finetuning Behavior Cloning Policies">29</a>]</sup>, and generative grasp synthesis.</p></div>
+        </details>
+      </article>
+      <article class="card fam rv" style="--d:.1s">
+        <p class="fam-k"><span>Vision-language-action</span><span>b</span></p>
+        <h4>Pretrained backbone + action head</h4>
+        <div class="stat">88-D <small>bimanual action space of GR-Dexter<sup class="cr">[<a href="#r30" title="GR-Dexter Technical Report">30</a>]</sup></small></div>
+        <p>Hard for hands: huge action spaces, scarce data, invisible contact.</p>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body"><p>Human video is the main patch for scarce data (EgoScale<sup class="cr">[<a href="#r31" title="EgoScale: Scaling Dexterous Manipulation with Diverse Egocentric Human Data">31</a>]</sup>). Adding touch with contact-aware gating reached 71% average over six tasks, about 15 points over the best baseline (DeCAL<sup class="cr">[<a href="#r32" title="DeCAL: Towards Physically-Grounded Dexterous Vision-Language-Action Models via Contact-Aware Latent Co-Imagination">32</a>]</sup>).</p></div>
+        </details>
+      </article>
+      <article class="card fam rv" style="--d:.2s">
+        <p class="fam-k"><span>World action models</span><span>c</span></p>
+        <h4>Actions decoded from predicted video</h4>
+        <div class="stat">video → hand <small>video-generation backbone + action decoder</small></div>
+        <p>Hard part: small, occluded finger motion in whole-frame latents.</p>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body"><p>Actions are decoded from video latents (mimic-video<sup class="cr">[<a href="#r33" title="mimic-video: Video-Action Models for Generalizable Robot Control Beyond VLAs">33</a>]</sup>), denoised jointly with video, or the prediction serves as auxiliary supervision. Recent models predict touch (DexTacWAM<sup class="cr">[<a href="#r34" title="DexTacWAM: A Visuo-Tactile World-Action Model for Dexterous Manipulation">34</a>]</sup>) or 3D hand trajectories (PointWAM<sup class="cr">[<a href="#r35" title="PointWAM: 3D World Action Modeling for Dexterous Robotic Manipulation">35</a>]</sup>).</p></div>
+        </details>
+      </article>
+    </div>
+
+      </div>
+</section>
+
+<!-- ================================================================ S2 -->
+<section class="sec chapter" id="s2" style="--c: var(--s2)">
+  <div class="wrap">
+    <div class="ch-hero rv">
+      <div class="ch-title">
+        <p class="kicker">05 · State of the field</p>
+        <h2>System 2: task decision</h2>
+      </div>
+      <div class="ch-num" aria-hidden="true">S2</div>
+    </div>
+    <ul class="pts-list body-indent rv">
+      <li>Plans objects and skill order reliably; for hands, most of the difficulty lies <em>within</em> a subtask.</li>
+    </ul>
+
+    <div class="duo">
+      <article class="card fam rv">
+        <p class="fam-k"><span>Dual-system models</span><span>a</span></p>
+        <h4>A slow planner coupled to a fast policy</h4>
+        <p>A slow VLM passes latents or subtasks to a fast policy<sup class="cr">[<a href="#r4" title="GR00T N1: An Open Foundation Model for Generalist Humanoid Robots">4</a>,<a href="#r3" title="Helix: A Vision-Language-Action Model for Generalist Humanoid Control">3</a>]</sup>.</p>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body"><p>Subtasks are as coarse as "pick up the cup". A grasp intent can be right and still unreachable for a given hand; lower layers report failure, not why.</p></div>
+        </details>
+      </article>
+      <article class="card fam rv" style="--d:.1s">
+        <p class="fam-k"><span>General-purpose foundation models</span><span>b</span></p>
+        <h4>Effective supervisors, weak finger controllers</h4>
+        <div class="bars">
+          <div class="bar-row" data-tip="RL policy: 76.9% of steps within target tolerance, continuous in-hand cylinder rotation (simulation)."><span class="lab">RL policy<small>in-hand rotation</small></span><div class="bar-track"><i class="bar-fill" style="--w:76.9%;--c:var(--s0)"></i></div><span class="val">76.9%</span></div>
+          <div class="bar-row" data-tip="Foundation model acting directly: 0.51% of steps within tolerance on the same task."><span class="lab">Foundation model<small>same task, direct</small></span><div class="bar-track"><i class="bar-fill" style="--w:.51%;--c:var(--s2);--d:.3s"></i></div><span class="val">0.51%</span></div>
+        </div>
+        <p class="axis-note">steps within tolerance, simulated hands<sup class="cr">[<a href="#r36" title="Systematically Exploring the Capabilities of GPT-6 Astra as Embodied Policies">36</a>]</sup></p>
+        <details class="more">
+          <summary><span class="s-o">Read more</span><span class="s-c">Show less</span></summary>
+          <div class="more-body"><p>They write rewards (Eureka taught a simulated Shadow Hand to spin a pen<sup class="cr">[<a href="#r37" title="Eureka: Human-Level Reward Design via Coding Large Language Models">37</a>]</sup>) or act through an agent harness. Reviewing and correcting π<sub>0.5</sub>, a foundation model scored 61.6 vs 44.2 for π<sub>0.5</sub> alone; outputting hand actions directly, it scored 16.6<sup class="cr">[<a href="#r36" title="Systematically Exploring the Capabilities of GPT-6 Astra as Embodied Policies">36</a>]</sup>.</p></div>
+        </details>
+      </article>
+    </div>
+
+    <figure class="card lat rv">
+      <div>
+        <p class="fig-title">Inference latency of foundation models</p>
+        <p class="fig-sub">~40&nbsp;s per reasoning call<sup class="cr">[<a href="#r36" title="Systematically Exploring the Capabilities of GPT-6 Astra as Embodied Policies">36</a>]</sup>, 0.2–0.4&nbsp;Hz without<sup class="cr">[<a href="#r38" title="Claude Plays Robotics">38</a>]</sup>; System&nbsp;0 needs 20&nbsp;Hz–1&nbsp;kHz.</p>
+      </div>
+      <div class="lat-scale" id="latScale" aria-label="Log-scale frequency axis comparing foundation model call rates with System 0 rates"></div>
+    </figure>
+  </div>
+</section>
+
+<!-- ================================================================ data -->
+<section class="sec" id="data">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <p class="sec-n">06<span>Data</span></p>
+      <h2>Data: abundant motion, scarce contact measurements</h2>
+    </div>
+    <ul class="pts-list body-indent rv">
+      <li>Human video has no force or touch: System&nbsp;0 learns from robots, simulation<sup class="cr">[<a href="#r39" title="DexGraspNet: A Large-Scale Robotic Dexterous Grasp Dataset for General Objects Based on Simulation">39</a>,<a href="#r40" title="Dexonomy: Synthesizing All Dexterous Grasp Types in a Grasp Taxonomy">40</a>]</sup> or sensorised capture.</li>
+    </ul>
+
+    <div class="data-grid" style="margin-top:40px">
+      <figure class="card gapmap rv" style="margin-top:0">
+        <p class="fig-title">Largest dataset of each kind (hours)</p>
+        
+        <div class="bars" style="margin-top:22px">
+          <div class="bar-row" data-tip="DreamDojo-HV: 43,827 h of human-hand video. No measured robot contact."><span class="lab">Human video<small>DreamDojo-HV</small></span><div class="bar-track"><i class="bar-fill" style="--w:100%;--c:var(--s2)"></i></div><span class="val">43,827 h</span></div>
+          <div class="bar-row" data-tip="SharpaDex v1.0: 300 h of bimanual robot demonstrations with measured contact."><span class="lab">Robot + measured contact<small>SharpaDex v1.0</small></span><div class="bar-track"><i class="bar-fill" style="--w:53.4%;--c:var(--s0);--d:.35s"></i></div><span class="val">300 h</span></div>
+          <div class="bar-row axis-row" aria-hidden="true"><span class="lab"></span><div class="bar-track"><span style="left:0;transform:none">1 h</span><span style="left:21.5%">10</span><span style="left:43.1%">100</span><span style="left:64.6%">1k</span><span style="left:86.2%">10k</span></div><span></span></div>
+        </div>
+        <p class="axis-note">Sources<sup class="cr">[<a href="#r41" title="DreamDojo: A Generalist Robot World Model from Large-Scale Human Videos">41</a>,<a href="#r42" title="SharpaDex v1.0: Large-Scale Bimanual Dexterous Manipulation Demonstrations">42</a>]</sup></p>
+      </figure>
+      <div class="card big-ratio rv" style="--d:.1s">
+        <p class="kicker">Measured robot contact vs human video</p>
+        <p class="num">1/<em class="count" data-to="146">146</em></p>
+        <p>Deciding events (slip onset, an edge catching) are rare and must be collected on purpose<sup class="cr">[<a href="#r43" title="Open-sourced Data Ecosystem in Autonomous Driving: the Present and Future">43</a>]</sup>.</p>
+      </div>
+    </div>
+
+    <figure class="card matrix rv">
+      <p class="fig-title">Which source can supervise which layer</p>
+      <p class="fig-sub">Filled: direct; half-filled: indirect.</p>
+      <table class="mx" style="margin-top:14px">
+        <thead><tr><th style="text-align:left">Source</th><th class="s2c">System 2</th><th class="s1c">System 1</th><th class="s0c">System 0</th></tr></thead>
+        <tbody>
+          <tr><th><span class="src"><img src="assets/icons/camera.png" alt=""><span>Human video<small>tens of thousands of hours</small></span></span></th>
+            <td><span class="dots" style="--c:var(--s2)"><i class="f"></i><i class="f"></i><i class="f"></i></span></td>
+            <td><span class="dots" style="--c:var(--s1)"><i class="f"></i><i class="f"></i><i class="f"></i></span></td>
+            <td class="none">no contact</td></tr>
+          <tr><th><span class="src"><img src="assets/icons/glove.png" alt=""><span>Annotated human capture<small>mocap, data &amp; tactile gloves</small></span></span></th>
+            <td><span class="dots" style="--c:var(--s2)"><i class="f"></i><i></i><i></i></span></td>
+            <td><span class="dots" style="--c:var(--s1)"><i class="f"></i><i class="f"></i><i></i></span></td>
+            <td><span class="dots" style="--c:var(--s0)"><i class="h"></i><i></i><i></i></span></td></tr>
+          <tr><th><span class="src"><img src="assets/icons/vr.png" alt=""><span>Robot teleoperation<small>hundreds of hours</small></span></span></th>
+            <td><span class="dots" style="--c:var(--s2)"><i class="f"></i><i></i><i></i></span></td>
+            <td><span class="dots" style="--c:var(--s1)"><i class="f"></i><i class="f"></i><i class="f"></i></span></td>
+            <td><span class="dots" style="--c:var(--s0)"><i class="f"></i><i class="f"></i><i></i></span><span class="nt">main real contact source</span></td></tr>
+          <tr><th><span class="src"><img src="assets/icons/db.png" alt=""><span>Simulation &amp; generation<small>millions to a billion grasps</small></span></span></th>
+            <td class="none">—</td>
+            <td><span class="dots" style="--c:var(--s1)"><i class="f"></i><i class="f"></i><i></i></span></td>
+            <td><span class="dots" style="--c:var(--s0)"><i class="f"></i><i class="h"></i><i></i></span><span class="nt">touch needs calibration</span></td></tr>
+        </tbody>
+      </table>
+      <p class="hs-hint">scroll sideways →</p>
+    </figure>
+  </div>
+</section>
+
+<!-- ================================================================ views -->
+<section class="sec" id="views">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <p class="sec-n">07<span>Views and outlook</span></p>
+      <h2>Our views and expected trends</h2>
+    </div>
+
+    <div class="views">
+      <article class="view rv">
+        <p class="view-n">VIEW<b>1</b></p>
+        <div>
+          <p class="statement">Lower layers are separated by <span class="chip s0">feedback loop</span>, upper layers by <span class="chip s2">responsibility</span>.</p>
+          <ul class="pts-list sm">
+            <li>Slip can begin between two visual updates and is corrected from tactile feedback<sup class="cr">[<a href="#r10" title="SlipSense: Multimodal Tactile Learning for Low-Latency and Generalized Slip Detection">10</a>]</sup>; System&nbsp;0 is defined by this loop.</li>
+          </ul>
+        </div>
+        <figure class="card view-vis loop-vis">
+          <svg viewBox="0 0 400 210" aria-label="Two loops: a fast contact loop and a slow vision loop around a hand">
+            <circle cx="140" cy="105" r="78" fill="none" stroke="var(--s1)" stroke-width="2" class="dash-anim" style="--dur:1.6s"/>
+            <circle cx="140" cy="105" r="40" fill="none" stroke="var(--s0)" stroke-width="2.5" class="dash-anim" style="--dur:.25s"/>
+            <circle cx="140" cy="105" r="9" fill="var(--hi)"/>
+            <circle r="5" fill="var(--s1)"><animateMotion dur="2.4s" repeatCount="indefinite" path="M140 27 a78 78 0 1 1 -0.1 0"/></circle>
+            <circle r="5" fill="var(--s0)"><animateMotion dur=".36s" repeatCount="indefinite" path="M140 65 a40 40 0 1 1 -0.1 0"/></circle>
+            <text x="240" y="70" font-size="15" font-weight="700" fill="var(--s1)">vision loop</text>
+            <text x="240" y="88" font-size="13" fill="var(--muted)">replans ~1–10 Hz</text>
+            <text x="240" y="130" font-size="15" font-weight="700" fill="var(--s0)">contact loop</text>
+            <text x="240" y="148" font-size="13" fill="var(--muted)">20 Hz – 1 kHz</text>
+            <line x1="238" y1="76" x2="218" y2="86" stroke="var(--s1)" stroke-width="1.2"/>
+            <line x1="238" y1="126" x2="182" y2="112" stroke="var(--s0)" stroke-width="1.2"/>
+          </svg>
+          <p class="bn-cap">Contact loop and vision loop of one hand.</p>
+        </figure>
+      </article>
+
+      <article class="view rv">
+        <p class="view-n">VIEW<b>2</b></p>
+        <div>
+          <p class="statement">The bottleneck is moving down to <span class="chip">contact execution</span>.</p>
+          <ul class="pts-list sm">
+            <li>VLAs and WAMs rarely attempt in-hand work; foundation models cannot yet run System&nbsp;0 in real time.</li>
+          </ul>
+          <p class="callout">Proposed test: <b>fix System&nbsp;1 and exchange System&nbsp;0.</b></p>
+        </div>
+        <figure class="card view-vis" id="bnFig">
+          <div class="bn-stack" id="bnStack">
+            <div class="bn-ring" id="bnRing" aria-hidden="true"></div>
+            <div class="bn-row" style="--c:var(--s2);--t:var(--s2-t)"><b>S2</b><div class="bn-bar">planning &amp; decomposition:<br>works</div></div>
+            <div class="bn-row" style="--c:var(--s1);--t:var(--s1-t)"><b>S1</b><div class="bn-bar">motion: generalises,<br>rarely in-hand</div></div>
+            <div class="bn-row" style="--c:var(--s0);--t:var(--s0-t)"><b>S0</b><div class="bn-bar">contact: fixed-task<br>or shallow</div></div>
+          </div>
+          <p class="bn-cap">Location of the limiting capability.</p>
+        </figure>
+      </article>
+
+      <article class="view rv">
+        <p class="view-n">VIEW<b>3</b></p>
+        <div>
+          <p class="statement">Contact data is the <span class="chip">scarce resource</span>.</p>
+          <ul class="pts-list sm">
+            <li>Measured robot contact is ~1/146 of the largest video set; rate datasets by the layer they can supervise.</li>
+          </ul>
+        </div>
+        <figure class="card view-vis">
+          <svg viewBox="0 0 400 190" aria-label="Area comparison: 43,827 hours of human video against 300 hours of measured robot contact">
+            <rect x="10" y="10" width="242" height="170" fill="var(--s2-t)" stroke="var(--s2)" stroke-width="1.5"/>
+            <text x="22" y="34" font-size="15" font-weight="700" fill="var(--s2)">43,827 h</text>
+            <text x="22" y="52" font-size="12.5" fill="var(--muted)">human video</text>
+            <rect id="tinyBox" x="235.2" y="163.2" width="16.8" height="16.8" fill="var(--s0)">
+              <animate attributeName="opacity" values="1;.35;1" dur="1.6s" repeatCount="indefinite"/>
+            </rect>
+            <line x1="252" y1="170" x2="282" y2="140" stroke="var(--s0)" stroke-width="1.4"/>
+            <text x="286" y="132" font-size="15" font-weight="700" fill="var(--s0)">300 h</text>
+            <text x="286" y="150" font-size="12.5" fill="var(--muted)">measured</text>
+            <text x="286" y="165" font-size="12.5" fill="var(--muted)">robot contact</text>
+          </svg>
+          
+        </figure>
+      </article>
+    </div>
+    <p class="take body-indent rv" style="margin-top:80px">Outlook: dexterous hands require what humanoid robots already have, a reusable low-level controller.</p>
+
+    <div class="trends rv">
+      <p class="tr-h">Trends we expect</p>
+      <ol class="tr-list">
+        <li><b>T1</b><span>Layers are increasingly delimited by feedback loops rather than by model boundaries, and inter-layer interfaces become the central design object<sup class="cr">[<a href="#r4" title="GR00T N1: An Open Foundation Model for Generalist Humanoid Robots">4</a>,<a href="#r44" title="$_0.5$: a Vision-Language-Action Model with Open-World Generalization">44</a>,<a href="#r10" title="SlipSense: Multimodal Tactile Learning for Low-Latency and Generalized Slip Detection">10</a>,<a href="#r45" title="Profiling a Frontier Agent with EBench: From Direct Control to Harness with Policy">45</a>]</sup>.</span></li>
+        <li><b>T2</b><span>Capability gains move down to contact execution; System&nbsp;0 is likely to become a general contact-tracking controller<sup class="cr">[<a href="#r11" title="OmniH2O: Universal and Dexterous Human-to-Humanoid Whole-Body Teleoperation and Learning">11</a>,<a href="#r21" title="DexterityGen: Foundation Controller for Unprecedented Dexterity">21</a>,<a href="#r16" title="DexFLEX: Contact-Aware Foundation Controller for Command-Guided Dexterity">16</a>,<a href="#r46" title="ManipTrans: Efficient Dexterous Bimanual Manipulation Transfer via Residual Learning">46</a>]</sup>.</span></li>
+        <li><b>T3</b><span>The value of contact data depends on what is observed rather than on duration; data sources will divide labor by their error types<sup class="cr">[<a href="#r47" title="EgoExplorer: A Vision-Motion-Touch Observatory for Human Loco-Manipulation In Situ">47</a>,<a href="#r48" title="TactAlign: Human-to-Robot Policy Transfer via Tactile Alignment">48</a>,<a href="#r42" title="SharpaDex v1.0: Large-Scale Bimanual Dexterous Manipulation Demonstrations">42</a>]</sup>.</span></li>
+      </ol>
+    </div>
+    <ul class="pts-list sm body-indent rv" style="margin-top:26px">
+      <li><b>Lesson:</b> human video → few robot demos → real-robot residual RL<sup class="cr">[<a href="#r49" title="Teach a Robot to FISH: Versatile Imitation from One Minute of Demonstrations">49</a>,<a href="#r29" title="Residual Off-Policy RL for Finetuning Behavior Cloning Policies">29</a>,<a href="#r50" title="Towards High-DoF Dexterous Manipulation through VLA Post-Training">50</a>]</sup>.</li>
+      <li><b>Lesson:</b> standardise the interface between System&nbsp;1 and System&nbsp;0.</li>
+    </ul>
+
+    <div class="swap">
+      <div class="rv">
+        <p class="take">Proposed evaluation</p>
+        <p class="note-line">Hold System&nbsp;1 fixed and exchange System&nbsp;0 across hands, so that differences in success can be attributed to System&nbsp;0. Neither exchangeable controllers nor a common interface exist yet.</p>
+      </div>
+      <figure class="card swap-fig rv" style="--d:.1s" aria-label="Animation: one fixed System 1 above a socket into which different System 0 controllers for different hands are swapped">
+        <div class="sw-s1">System 1 (fixed)<small>same weights, same intent interface</small></div>
+        <div class="sw-port"><span>unified interface</span></div>
+        <div class="sw-slot" id="swSlot"></div>
+      </figure>
+    </div>
+
+    <div class="oq">
+      <div class="oq-item rv"><h4>Can human contact supervise robot contact?</h4><p>Tactile gloves scale<sup class="cr">[<a href="#r47" title="EgoExplorer: A Vision-Motion-Touch Observatory for Human Loco-Manipulation In Situ">47</a>,<a href="#r51" title="OSMO: Open-Source Tactile Glove for Human-to-Robot Skill Transfer">51</a>]</sup>; cross-sensor alignment is emerging<sup class="cr">[<a href="#r48" title="TactAlign: Human-to-Robot Policy Transfer via Tactile Alignment">48</a>,<a href="#r52" title="TACROSS: An Efficient and Low-Cost Scalable Human Touch System Across Heterogeneous Tactile Sensors for Dexterous Robot Learning">52</a>]</sup>.</p></div>
+      <div class="oq-item rv" style="--d:.06s"><h4>Where should embodiment differences be handled?</h4><p>We expect them to be handled in System&nbsp;0.</p></div>
+      <div class="oq-item rv" style="--d:.18s"><h4>How can System 0 be made safe?</h4><p>Verifiable force and stability guarantees.</p></div>
+      <div class="oq-item rv" style="--d:.24s"><h4>How can a contact-data flywheel be started?</h4><p>Deployed hands would record rare contact events and return them for training at low cost.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ cite + refs -->
+<section class="sec" id="cite">
+  <div class="wrap">
+    <h3 class="rv">Citation</h3>
+    <pre class="card bib rv" id="bib"><button class="copy" type="button" id="copyBtn">Copy</button>@article{hierdex2026,
+  title   = {Hierarchical Policy Learning for Dexterous
+             Manipulation: Status and Future},
+  author  = {{Shanghai AI Laboratory}},
+  journal = {arXiv preprint (coming soon)},
+  year    = {2026}
+}</pre>
+  </div>
+</section>
+
+<section class="sec" id="refs">
+  <div class="wrap">
+    <h3>References</h3>
+    <p class="fig-sub" style="margin-top:6px">Works cited on this page. The full survey cites many more.</p>
+    <ol class="refs">
+<li id="r1"><span class="rn">[1]</span><span>Lynch &amp; Park, 2017. <span class="rt">Modern Robotics: Mechanics, Planning, and Control</span>. <span class="rv2">Cambridge University Press</span>.</span></li>
+<li id="r2"><span class="rn">[2]</span><span>Bicchi, 1994. <span class="rt">On the problem of decomposing grasp and manipulation forces in multiple whole-limb manipulation</span>. <span class="rv2">Robotics and Autonomous Systems</span>.</span></li>
+<li id="r3"><span class="rn">[3]</span><span>Figure AI, 2025. <span class="rt">Helix: A Vision-Language-Action Model for Generalist Humanoid Control</span>. <a class="rl" href="https://www.figure.ai/news/helix" target="_blank" rel="noopener">figure.ai</a></span></li>
+<li id="r4"><span class="rn">[4]</span><span>NVIDIA et al., 2025. <span class="rt">GR00T N1: An Open Foundation Model for Generalist Humanoid Robots</span>. <a class="rl" href="https://arxiv.org/abs/2503.14734" target="_blank" rel="noopener">arXiv:2503.14734</a></span></li>
+<li id="r5"><span class="rn">[5]</span><span>Odhner et al., 2013. <span class="rt">A Compliant, Underactuated Hand for Robust Manipulation</span>. <a class="rl" href="https://arxiv.org/abs/1301.4394" target="_blank" rel="noopener">arXiv:1301.4394</a></span></li>
+<li id="r6"><span class="rn">[6]</span><span>Kahneman, 2011. <span class="rt">Thinking, Fast and Slow</span>. <span class="rv2">Farrar, Straus and Giroux</span>.</span></li>
+<li id="r7"><span class="rn">[7]</span><span>Xu et al., 2026. <span class="rt">The Harness: One Agent Harness for Anything that Acts</span>. <span class="rv2">Conference on Robot Learning (CoRL), Late Breaking Results</span>.</span></li>
+<li id="r8"><span class="rn">[8]</span><span>Qi et al., 2022. <span class="rt">In-Hand Object Rotation via Rapid Motor Adaptation</span>. <a class="rl" href="https://arxiv.org/abs/2210.04887" target="_blank" rel="noopener">arXiv:2210.04887</a></span></li>
+<li id="r9"><span class="rn">[9]</span><span>Niu et al., 2026. <span class="rt">T-rex: Tactile-reactive dexterous manipulation</span>. <a class="rl" href="https://arxiv.org/abs/2606.17055" target="_blank" rel="noopener">arXiv:2606.17055</a></span></li>
+<li id="r10"><span class="rn">[10]</span><span>Jian et al., 2026. <span class="rt">SlipSense: Multimodal Tactile Learning for Low-Latency and Generalized Slip Detection</span>. <a class="rl" href="https://arxiv.org/abs/2609.15910" target="_blank" rel="noopener">arXiv:2609.15910</a></span></li>
+<li id="r11"><span class="rn">[11]</span><span>He et al., 2024. <span class="rt">OmniH2O: Universal and Dexterous Human-to-Humanoid Whole-Body Teleoperation and Learning</span>. <a class="rl" href="https://arxiv.org/abs/2406.08858" target="_blank" rel="noopener">arXiv:2406.08858</a></span></li>
+<li id="r12"><span class="rn">[12]</span><span>OpenAI et al., 2020. <span class="rt">Learning Dexterous In-Hand Manipulation</span>. <span class="rv2">The International Journal of Robotics Research</span>.</span></li>
+<li id="r13"><span class="rn">[13]</span><span>OpenAI et al., 2019. <span class="rt">Solving Rubik&#x27;s Cube with a Robot Hand</span>. <a class="rl" href="https://arxiv.org/abs/1910.07113" target="_blank" rel="noopener">arXiv:1910.07113</a></span></li>
+<li id="r14"><span class="rn">[14]</span><span>Qi et al., 2023. <span class="rt">General In-Hand Object Rotation with Vision and Touch</span>. <a class="rl" href="https://arxiv.org/abs/2309.09979" target="_blank" rel="noopener">arXiv:2309.09979</a></span></li>
+<li id="r15"><span class="rn">[15]</span><span>Yang et al., 2024. <span class="rt">AnyRotate: Gravity-Invariant In-Hand Object Rotation with Sim-to-Real Touch</span>. <a class="rl" href="https://arxiv.org/abs/2405.07391" target="_blank" rel="noopener">arXiv:2405.07391</a></span></li>
+<li id="r16"><span class="rn">[16]</span><span>Wan et al., 2026. <span class="rt">DexFLEX: Contact-Aware Foundation Controller for Command-Guided Dexterity</span>. <a class="rl" href="https://arxiv.org/abs/2610.14372" target="_blank" rel="noopener">arXiv:2610.14372</a></span></li>
+<li id="r17"><span class="rn">[17]</span><span>Hogan, 1985. <span class="rt">Impedance Control: An Approach to Manipulation: Part I—Theory</span>. <span class="rv2">Journal of Dynamic Systems, Measurement, and Control</span>.</span></li>
+<li id="r18"><span class="rn">[18]</span><span>Ye et al., 2026. <span class="rt">HACo: Learning Haptic Active Compliance for Force-Aware Dexterous Manipulation</span>. <a class="rl" href="https://arxiv.org/abs/2609.36596" target="_blank" rel="noopener">arXiv:2609.36596</a></span></li>
+<li id="r19"><span class="rn">[19]</span><span>Jiang et al., 2024. <span class="rt">Contact-Implicit Model Predictive Control for Dexterous In-hand Manipulation: A Long-Horizon and Robust Approach</span>. <a class="rl" href="https://arxiv.org/abs/2402.18897" target="_blank" rel="noopener">arXiv:2402.18897</a></span></li>
+<li id="r20"><span class="rn">[20]</span><span>Zhao et al., 2026. <span class="rt">Closing the Reality Gap: Zero-Shot Sim-to-Real Deployment for Dexterous Force-Based Grasping and Manipulation</span>. <a class="rl" href="https://arxiv.org/abs/2601.02778" target="_blank" rel="noopener">arXiv:2601.02778</a></span></li>
+<li id="r21"><span class="rn">[21]</span><span>Yin et al., 2025. <span class="rt">DexterityGen: Foundation Controller for Unprecedented Dexterity</span>. <span class="rv2">Proceedings of Robotics: Science and Systems</span>.</span></li>
+<li id="r22"><span class="rn">[22]</span><span>Li et al., 2026. <span class="rt">Towards Human-level Dexterous Teleoperation</span>. <a class="rl" href="https://arxiv.org/abs/2607.11481v1" target="_blank" rel="noopener">arXiv:2607.11481v1</a></span></li>
+<li id="r23"><span class="rn">[23]</span><span>Kedia et al., 2026. <span class="rt">SimToolReal: An Object-Centric Policy for Zero-Shot Dexterous Tool Manipulation</span>. <span class="rv2">Proceedings of Robotics: Science and Systems</span>.</span></li>
+<li id="r24"><span class="rn">[24]</span><span>Kuang et al., 2026. <span class="rt">Dex4D: Task-Agnostic Point Track Policy for Zero-Shot Dexterous Manipulation</span>. <a class="rl" href="https://arxiv.org/abs/2602.15828" target="_blank" rel="noopener">arXiv:2602.15828</a></span></li>
+<li id="r25"><span class="rn">[25]</span><span>Chen et al., 2026. <span class="rt">Dex-X: Learning Visual-Tactile Dexterous Manipulation From Human Videos with Simulated Interaction</span>. <a class="rl" href="https://arxiv.org/abs/2609.07747" target="_blank" rel="noopener">arXiv:2609.07747</a></span></li>
+<li id="r26"><span class="rn">[26]</span><span>Zhang et al., 2025. <span class="rt">KineDex: Learning Tactile-Informed Visuomotor Policies via Kinesthetic Teaching for Dexterous Manipulation</span>. <span class="rv2">Conference on Robot Learning (CoRL)</span>. <a class="rl" href="https://proceedings.mlr.press/v305/zhang25l.html" target="_blank" rel="noopener">proceedings.mlr.press</a></span></li>
+<li id="r27"><span class="rn">[27]</span><span>Wang et al., 2024. <span class="rt">DexCap: Scalable and Portable Mocap Data Collection System for Dexterous Manipulation</span>. <span class="rv2">Robotics: Science and Systems (RSS)</span>.</span></li>
+<li id="r28"><span class="rn">[28]</span><span>Ze et al., 2024. <span class="rt">3D Diffusion Policy: Generalizable Visuomotor Policy Learning via Simple 3D Representations</span>. <a class="rl" href="https://arxiv.org/abs/2403.03954" target="_blank" rel="noopener">arXiv:2403.03954</a></span></li>
+<li id="r29"><span class="rn">[29]</span><span>Ankile et al., 2025. <span class="rt">Residual Off-Policy RL for Finetuning Behavior Cloning Policies</span>. <a class="rl" href="https://arxiv.org/abs/2509.19301" target="_blank" rel="noopener">arXiv:2509.19301</a></span></li>
+<li id="r30"><span class="rn">[30]</span><span>Wen et al., 2026. <span class="rt">GR-Dexter Technical Report</span>. <a class="rl" href="https://arxiv.org/abs/2512.24210" target="_blank" rel="noopener">arXiv:2512.24210</a></span></li>
+<li id="r31"><span class="rn">[31]</span><span>Zheng et al., 2026. <span class="rt">EgoScale: Scaling Dexterous Manipulation with Diverse Egocentric Human Data</span>. <a class="rl" href="https://arxiv.org/abs/2602.16710" target="_blank" rel="noopener">arXiv:2602.16710</a></span></li>
+<li id="r32"><span class="rn">[32]</span><span>Fu et al., 2026. <span class="rt">DeCAL: Towards Physically-Grounded Dexterous Vision-Language-Action Models via Contact-Aware Latent Co-Imagination</span>. <a class="rl" href="https://arxiv.org/abs/2609.09119" target="_blank" rel="noopener">arXiv:2609.09119</a></span></li>
+<li id="r33"><span class="rn">[33]</span><span>Pai et al., 2025. <span class="rt">mimic-video: Video-Action Models for Generalizable Robot Control Beyond VLAs</span>. <a class="rl" href="https://arxiv.org/abs/2512.15692" target="_blank" rel="noopener">arXiv:2512.15692</a></span></li>
+<li id="r34"><span class="rn">[34]</span><span>Yuan et al., 2026. <span class="rt">DexTacWAM: A Visuo-Tactile World-Action Model for Dexterous Manipulation</span>. <a class="rl" href="https://arxiv.org/abs/2609.24976" target="_blank" rel="noopener">arXiv:2609.24976</a></span></li>
+<li id="r35"><span class="rn">[35]</span><span>Park et al., 2026. <span class="rt">PointWAM: 3D World Action Modeling for Dexterous Robotic Manipulation</span>. <a class="rl" href="https://arxiv.org/abs/2610.02840" target="_blank" rel="noopener">arXiv:2610.02840</a></span></li>
+<li id="r36"><span class="rn">[36]</span><span>Galbot Team et al., 2026. <span class="rt">Systematically Exploring the Capabilities of GPT-6 Astra as Embodied Policies</span>. <a class="rl" href="https://arxiv.org/abs/2609.38537" target="_blank" rel="noopener">arXiv:2609.38537</a></span></li>
+<li id="r37"><span class="rn">[37]</span><span>Ma et al., 2023. <span class="rt">Eureka: Human-Level Reward Design via Coding Large Language Models</span>. <a class="rl" href="https://arxiv.org/abs/2310.12931" target="_blank" rel="noopener">arXiv:2310.12931</a></span></li>
+<li id="r38"><span class="rn">[38]</span><span>Berman et al., 2026. <span class="rt">Claude Plays Robotics</span>. <a class="rl" href="https://www.anthropic.com/research/claude-plays-robotics" target="_blank" rel="noopener">anthropic.com</a></span></li>
+<li id="r39"><span class="rn">[39]</span><span>Wang et al., 2022. <span class="rt">DexGraspNet: A Large-Scale Robotic Dexterous Grasp Dataset for General Objects Based on Simulation</span>. <a class="rl" href="https://arxiv.org/abs/2210.02697" target="_blank" rel="noopener">arXiv:2210.02697</a></span></li>
+<li id="r40"><span class="rn">[40]</span><span>Chen et al., 2025. <span class="rt">Dexonomy: Synthesizing All Dexterous Grasp Types in a Grasp Taxonomy</span>. <a class="rl" href="https://arxiv.org/abs/2504.18829" target="_blank" rel="noopener">arXiv:2504.18829</a></span></li>
+<li id="r41"><span class="rn">[41]</span><span>Gao et al., 2026. <span class="rt">DreamDojo: A Generalist Robot World Model from Large-Scale Human Videos</span>. <a class="rl" href="https://arxiv.org/abs/2602.06949" target="_blank" rel="noopener">arXiv:2602.06949</a></span></li>
+<li id="r42"><span class="rn">[42]</span><span>Sharpa, 2026. <span class="rt">SharpaDex v1.0: Large-Scale Bimanual Dexterous Manipulation Demonstrations</span>. <span class="rv2">Hugging Face dataset</span>. <a class="rl" href="https://huggingface.co/datasets/Sharpa-Robotics/SharpaDex-v1.0" target="_blank" rel="noopener">huggingface.co</a></span></li>
+<li id="r43"><span class="rn">[43]</span><span>Li et al., 2023. <span class="rt">Open-sourced Data Ecosystem in Autonomous Driving: the Present and Future</span>. <a class="rl" href="https://arxiv.org/abs/2312.03408" target="_blank" rel="noopener">arXiv:2312.03408</a></span></li>
+<li id="r44"><span class="rn">[44]</span><span>Intelligence et al., 2025. <span class="rt">$_0.5$: a Vision-Language-Action Model with Open-World Generalization</span>. <a class="rl" href="https://arxiv.org/abs/2504.16054" target="_blank" rel="noopener">arXiv:2504.16054</a></span></li>
+<li id="r45"><span class="rn">[45]</span><span>Yao et al., 2026. <span class="rt">Profiling a Frontier Agent with EBench: From Direct Control to Harness with Policy</span>. <a class="rl" href="https://arxiv.org/abs/2610.35832" target="_blank" rel="noopener">arXiv:2610.35832</a></span></li>
+<li id="r46"><span class="rn">[46]</span><span>Li et al., 2025. <span class="rt">ManipTrans: Efficient Dexterous Bimanual Manipulation Transfer via Residual Learning</span>. <span class="rv2">2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)</span>.</span></li>
+<li id="r47"><span class="rn">[47]</span><span>Zhou et al., 2026. <span class="rt">EgoExplorer: A Vision-Motion-Touch Observatory for Human Loco-Manipulation In Situ</span>. <a class="rl" href="https://arxiv.org/abs/2610.18872" target="_blank" rel="noopener">arXiv:2610.18872</a></span></li>
+<li id="r48"><span class="rn">[48]</span><span>Wi et al., 2026. <span class="rt">TactAlign: Human-to-Robot Policy Transfer via Tactile Alignment</span>. <a class="rl" href="https://arxiv.org/abs/2602.13579" target="_blank" rel="noopener">arXiv:2602.13579</a></span></li>
+<li id="r49"><span class="rn">[49]</span><span>Haldar et al., 2023. <span class="rt">Teach a Robot to FISH: Versatile Imitation from One Minute of Demonstrations</span>. <a class="rl" href="https://arxiv.org/abs/2303.01497" target="_blank" rel="noopener">arXiv:2303.01497</a></span></li>
+<li id="r50"><span class="rn">[50]</span><span>Zhu et al., 2026. <span class="rt">Towards High-DoF Dexterous Manipulation through VLA Post-Training</span>. <a class="rl" href="https://arxiv.org/abs/2609.19666" target="_blank" rel="noopener">arXiv:2609.19666</a></span></li>
+<li id="r51"><span class="rn">[51]</span><span>Yin et al., 2025. <span class="rt">OSMO: Open-Source Tactile Glove for Human-to-Robot Skill Transfer</span>. <a class="rl" href="https://arxiv.org/abs/2512.08920" target="_blank" rel="noopener">arXiv:2512.08920</a></span></li>
+<li id="r52"><span class="rn">[52]</span><span>Chen et al., 2026. <span class="rt">TACROSS: An Efficient and Low-Cost Scalable Human Touch System Across Heterogeneous Tactile Sensors for Dexterous Robot Learning</span>. <a class="rl" href="https://arxiv.org/abs/2610.11945" target="_blank" rel="noopener">arXiv:2610.11945</a></span></li>
+</ol>
+  </div>
+</section>
+</main>
+
+
+<footer>
+  <div class="wrap">
+    <span>Hierarchical Policy Learning for Dexterous Manipulation · Shanghai AI Laboratory</span>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(function () {
+  'use strict';
+  var doc = document.documentElement;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var isStatic = doc.classList.contains('static');
+  // ?t=SECONDS freezes the animated figures at that time (for checking frames)
+  var DT = (/[?&]t=([0-9.]+)/.exec(location.search) || [])[1]; DT = DT != null ? parseFloat(DT) : null;
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function css(name) { return getComputedStyle(doc).getPropertyValue(name).trim(); }
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+  /* ---------------------------------------------------------------- theme */
+  var themeListeners = [];
+  $('#themeBtn').addEventListener('click', function () {
+    var cur = doc.getAttribute('data-theme');
+    if (!cur) cur = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    var next = cur === 'dark' ? 'light' : 'dark';
+    doc.setAttribute('data-theme', next);
+    try { localStorage.setItem('hpl-theme', next); } catch (e) {}
+    themeListeners.forEach(function (f) { f(); });
+  });
+  if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { themeListeners.forEach(function (f) { f(); }); }); } catch (e) {} }
+
+  /* ---------------------------------------------------------------- reveal + counters */
+  function countUp(el) {
+    var to = +el.getAttribute('data-to'), t0 = null, dur = 1300;
+    if (reduce || isStatic) { el.textContent = to; return; }
+    function step(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / dur); var e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  }
+  var counted = new WeakSet();
+  if ('IntersectionObserver' in window && !isStatic && DT == null) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        $$('.count', e.target).forEach(function (c) { if (!counted.has(c)) { counted.add(c); countUp(c); } });
+        io.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -60px 0px', threshold: 0.08 });
+    $$('.rv').forEach(function (el) { io.observe(el); });
+  } else { $$('.rv').forEach(function (el) { el.classList.add('in'); }); }
+
+  /* ---------------------------------------------------------------- nav: solid bar, progress, active section */
+  var nav = $('#nav'), fill = $('#progFill'), links = $$('#navLinks a'), cur = $('#navCur');
+  var secs = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  var hand = $('#heroHand');
+  var ticking = false;
+  function onScroll() {
+    ticking = false;
+    var y = window.scrollY, h = doc.scrollHeight - innerHeight;
+    nav.classList.toggle('solid', y > 40);
+    fill.style.width = (h > 0 ? Math.min(100, y / h * 100) : 0) + '%';
+    var idx = -1;
+    secs.forEach(function (s, i) { if (s && s.getBoundingClientRect().top < innerHeight * 0.35) idx = i; });
+    links.forEach(function (a, i) { a.classList.toggle('on', i === idx); });
+    cur.textContent = idx >= 0 ? links[idx].textContent : 'Intro';
+    if (!reduce && hand && y < 1200) hand.style.transform = 'translate3d(0,' + (y * -0.18) + 'px,0) rotate(' + (y * 0.01) + 'deg)';
+  }
+  addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+
+  /* ---------------------------------------------------------------- hand marquee */
+  var hands = [['sharpa','Sharpa Wave'],['leap','LEAP Hand'],['allegro','Allegro'],['shadow','Shadow Hand'],['inspire','Inspire'],['xhand','XHAND1'],['ability','Ability Hand'],['dex3','Unitree Dex3'],['revo3','BrainCo Revo3'],['wuji','Wuji'],['wuji2','Wuji (v2)'],['mano','MANO (human)']];
+  var mq = $('#mq'), html = '';
+  for (var r = 0; r < 2; r++) hands.forEach(function (h) { html += '<div class="mq-item"' + (r ? ' aria-hidden="true"' : '') + '><img src="assets/hands/' + h[0] + '.png" alt="' + (r ? '' : h[1]) + '" loading="lazy"><span>' + h[1] + '</span></div>'; });
+  mq.innerHTML = html;
+
+  /* ---------------------------------------------------------------- hierarchy explorer */
+  var LAYERS = {
+    2: { name: 'System 2 · Task decision', c: 'var(--s2)', text: 'Decides which subtask, object and skill come next.',
+      kv: [['Input → output', 'instruction, scene → subgoal or skill call'], ['Loop · rate', 'task progress · event-driven or periodic'], ['Examples', 'VLM planners, dual-system models, agent harnesses']] },
+    1: { name: 'System 1 · Motion generation', c: 'var(--s1)', text: 'Generates the hand motion for one skill.',
+      kv: [['Input → output', 'images, proprioception, subgoal → action chunk'], ['Loop · rate', 'vision · replanning 1–10 Hz'], ['Examples', 'specialist policies, VLAs, world action models']] },
+    0: { name: 'System 0 · Contact execution', c: 'var(--s0)', text: 'Regulates contact locations and forces between System 1 updates.',
+      kv: [['Input → output', 'joints, torque, touch → torque or joint targets'], ['Loop · rate', 'interaction feedback · 20 Hz–1 kHz'], ['Examples', 'compliance, sim-RL in-hand policies, DexterityGen, DexFLEX']] }
+  };
+  var info = $('#info'), bands = $$('#stackSvg .band'), tabs = $$('.tab');
+  function showLayer(l, focusOnly) {
+    var d = LAYERS[l];
+    info.style.setProperty('--c', d.c);
+    info.innerHTML = '<div class="fade-swap"><p class="info-name">' + d.name + '</p></div>' +
+      '<p class="fade-swap">' + d.text + '</p>' +
+      '<dl class="kv fade-swap">' + d.kv.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>';
+    bands.forEach(function (b) { var on = b.getAttribute('data-l') === String(l); b.classList.toggle('on', on); b.classList.toggle('dim', !on); });
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-l') === String(l) ? 'true' : 'false'); });
+  }
+  bands.forEach(function (b) {
+    var l = b.getAttribute('data-l');
+    b.addEventListener('click', function () { showLayer(l); });
+    b.addEventListener('mouseenter', function () { showLayer(l); });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showLayer(l); } });
+    b.addEventListener('focus', function () { showLayer(l); });
+  });
+  tabs.forEach(function (t) { t.addEventListener('click', function () { showLayer(t.getAttribute('data-l')); }); });
+  showLayer(0);
+
+  /* ---------------------------------------------------------------- method placement */
+  var FAMS = [
+    { n: 'Specialist policies', s: 'DP3, KineDex', L: { 1: 'learned' }, pd: true, note: 'Learned System 1 for one task or task family; chunks are executed by a fixed-gain PD controller unless force targets are predicted.' },
+    { n: 'VLA models', s: 'GR-Dexter, EgoScale', L: { 1: 'learned', 2: 'some' }, pd: true, note: 'The action output performs the role of System 1; some VLAs also perform task decomposition. System 0 is usually a PD servo.' },
+    { n: 'World action models', s: 'mimic-video, DexTacWAM', L: { 1: 'learned' }, pd: true, note: 'Future prediction aids action generation inside System 1. Contact correction is not in the loop between chunks.' },
+    { n: 'Dual-system models', s: 'GR00T N1, Helix', L: { 2: 'slow VLM', 1: 'fast policy' }, pd: true, note: 'A slow System 2 passes latents to a fast System 1 within one model, the reason we split these two layers by responsibility rather than by module.' },
+    { n: 'Sim-RL in-hand policies', s: 'Rubik’s cube, Hora', L: { 1: 'fixed intent', 0: 'learned' }, note: 'System 1 and System 0 merged under a fixed goal (a rotation axis or a target orientation). Strong contact behaviour, but difficult for other upper layers to call.' },
+    { n: 'Learning-based hand controllers', s: 'DexterityGen, DexFLEX', L: { 0: 'invocable' }, note: 'System 0 as a module that teleoperators, imitation policies or VLAs can invoke with fingertip, object-pose or trajectory goals.' },
+    { n: 'Foundation-model agents', s: 'harness + tools', L: { 2: 'planning', 1: 'partial' }, note: 'Plan and call tools; can issue waypoints or code, or call VLAs and WAMs as executors. Cannot run System 0 in real time.' }
+  ];
+  var chipsBox = $('#mchips'), rows = $$('.mini-row'), note = $('#miniNote');
+  FAMS.forEach(function (f, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'mchip'; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = f.n + '<small>' + f.s + '</small>';
+    b.addEventListener('click', function () { pick(i); });
+    chipsBox.appendChild(b);
+  });
+  function pick(i) {
+    var f = FAMS[i];
+    $$('.mchip', chipsBox).forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
+    rows.forEach(function (r) {
+      var l = r.getAttribute('data-l'), v = f.L[l];
+      r.classList.toggle('full', !!v);
+      r.classList.toggle('pd', !v && l === '0' && !!f.pd);
+      r.querySelector('em').textContent = v ? v : (l === '0' && f.pd ? 'fixed-gain PD' : '');
+    });
+    note.textContent = f.note;
+  }
+  pick(1);
+
+  /* timing diagram: a playhead sweeps 200 ms; ticks light up as they are passed */
+  (function () {
+    var g = $('#tRows'), slipG = $('#tSlip'); if (!g) return;
+    var X0 = 210, X1 = 980, T = 200; function X(ms) { return X0 + (X1 - X0) * ms / T; }
+    var ROWS = [
+      { lab: 'Joint servo', rate: '500 Hz', period: 2, c: 'var(--s0)', y: 48, h: 16 },
+      { lab: 'Raw tactile', rate: '≤180 Hz', period: 1000 / 180, c: 'var(--s0)', y: 100, h: 22 },
+      { lab: 'Camera', rate: '30 Hz', period: 1000 / 30, c: 'var(--s1)', y: 152, h: 28, cam: true },
+      { lab: 'Visual replan', rate: '1–10 Hz (10 shown)', period: 100, c: 'var(--s1)', y: 204, h: 28, cam: true, w: 16 }
+    ];
+    var rowEls = [];
+    ROWS.forEach(function (r) {
+      svgEl('line', { x1: X0, y1: r.y + r.h / 2, x2: X1, y2: r.y + r.h / 2, stroke: 'var(--line)', 'stroke-width': 1 }, g);
+      var t1 = svgEl('text', { x: 12, y: r.y + r.h / 2 - 1, 'font-size': 16, 'font-weight': 700, fill: 'var(--strong)' }, g); t1.textContent = r.lab;
+      var t2 = svgEl('text', { x: 12, y: r.y + r.h / 2 + 17, 'font-size': 13.5, fill: 'var(--muted)' }, g); t2.textContent = r.rate;
+      var ks = [];
+      for (var t = 0; t <= T + 1e-6; t += r.period) {
+        var e = r.cam ? svgEl('rect', { x: X(t) - (r.w || 10) / 2, y: r.y, width: r.w || 10, height: r.h, rx: 2, fill: r.c }, g)
+                      : svgEl('line', { x1: X(t), y1: r.y, x2: X(t), y2: r.y + r.h, stroke: r.c, 'stroke-width': r.period < 3 ? 1.2 : 2 }, g);
+        ks.push({ e: e, t: t });
+        if (r.cam) { var halo = svgEl('rect', { x: X(t) - (r.w || 10) / 2 - 4, y: r.y - 4, width: (r.w || 10) + 8, height: r.h + 8, rx: 4, fill: 'none', stroke: r.c, 'stroke-width': 2, opacity: 0 }, g); ks[ks.length - 1].halo = halo; }
+      }
+      rowEls.push({ r: r, ks: ks, lab: t1 });
+    });
+    // slip at 40 ms; tactile detection at 63 ms; next camera frame at 66.7 ms
+    var s0 = 40, s1 = 63;
+    var band = svgEl('rect', { x: X(s0), y: 24, width: 0, height: 238, fill: 'var(--hi-t)' }, slipG);
+    var onset = svgEl('line', { x1: X(s0), y1: 24, x2: X(s0), y2: 262, stroke: 'var(--hi)', 'stroke-width': 2.5 }, slipG);
+    var onsetT = svgEl('text', { x: X(s0) + 4, y: 282, 'font-size': 13.5, 'font-weight': 700, fill: 'var(--strong)' }, slipG); onsetT.textContent = 'slip onset';
+    var det = svgEl('circle', { cx: X(s1), cy: 111, r: 6, fill: 'var(--s0)' }, slipG);
+    var ring = svgEl('circle', { cx: X(s1), cy: 111, r: 6, fill: 'none', stroke: 'var(--s0)', 'stroke-width': 2 }, slipG);
+    var detT = svgEl('text', { x: X(s1) + 12, y: 98, 'font-size': 13, fill: 'var(--strong)' }, slipG); detT.textContent = 'tactile detection (≤ ~23 ms)';
+    var camT = svgEl('text', { x: X(66.7) + 10, y: 196, 'font-size': 13, fill: 'var(--muted)' }, slipG); camT.textContent = 'next camera frame (33 ms period)';
+    var head = $('#tHead'), lbl = $('#tHeadLbl');
+    function vis(el, on) { el.style.opacity = on ? 1 : 0; }
+    function setHead(ms) {
+      var x = X(ms); head.setAttribute('x1', x); head.setAttribute('x2', x); lbl.setAttribute('x', ms > 170 ? x - 4 : x + 4); lbl.setAttribute('text-anchor', ms > 170 ? 'end' : 'start'); lbl.textContent = Math.round(ms) + ' ms';
+      rowEls.forEach(function (R) {
+        R.ks.forEach(function (k) {
+          var d = ms - k.t, passed = d >= 0;
+          k.e.style.opacity = passed ? 1 : .2;
+          if (k.halo) { var p = d / 12; k.halo.setAttribute('opacity', p >= 0 && p < 1 ? (1 - p) : 0); }
+        });
+      });
+      band.setAttribute('width', Math.max(0, X(Math.min(ms, s1)) - X(s0)));
+      vis(onset, ms >= s0); vis(onsetT, ms >= s0);
+      vis(det, ms >= s1); vis(detT, ms >= s1); vis(camT, ms >= 66.7);
+      var p = (ms - s1) / 14; ring.setAttribute('r', p >= 0 && p < 1 ? 6 + 16 * p : 6); ring.setAttribute('opacity', p >= 0 && p < 1 ? 1 - p : 0);
+    }
+    var LOOP = 7000;   // ms of wall time per sweep (incl. a pause at the end)
+    if (DT != null) { setHead(Math.min(T, ((DT * 1000) % LOOP) / LOOP * 1.2 * T)); return; }
+    if (reduce || isStatic) { setHead(T); return; }
+    var start = null, visible = false;
+    new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) requestAnimationFrame(tick); }).observe($('#timingSvg'));
+    function tick(t) {
+      if (!visible) { start = null; return; }
+      if (start === null) start = t;
+      setHead(Math.min(T, ((t - start) % LOOP) / LOOP * 1.2 * T)); requestAnimationFrame(tick);
+    }
+    setHead(T);
+  })();
+
+
+  /* ---------------------------------------------------------------- latency scale (log Hz) */
+  (function () {
+    var box = $('#latScale'); var lo = Math.log10(0.01), hi = Math.log10(2000);
+    function P(hz) { return ((Math.log10(hz) - lo) / (hi - lo) * 100); }
+    var h = '<div class="lat-axis"></div>';
+    [0.01, 0.1, 1, 10, 100, 1000].forEach(function (v) { h += '<div class="lat-tick" style="left:' + P(v) + '%"><span>' + (v < 1 ? v : v >= 1000 ? '1k' : v) + ' Hz</span></div>'; });
+    h += '<div class="lat-band" style="left:' + P(1 / 40) + '%;width:6px;background:var(--bad)"><span style="color:var(--bad)">~40 s call</span></div>';
+    h += '<div class="lat-band mid" style="left:' + P(0.2) + '%;width:' + (P(0.4) - P(0.2)) + '%;background:var(--s2)"><span style="color:var(--s2);left:-4px">0.2–0.4 Hz</span></div>';
+    h += '<div class="lat-band" style="left:' + P(20) + '%;width:' + (P(1000) - P(20)) + '%;background:var(--s0)"><span style="color:var(--s0);left:auto;right:0">System 0: 20 Hz–1 kHz</span></div>';
+    box.innerHTML = h;
+  })();
+
+  /* ---------------------------------------------------------------- tooltips on bars */
+  var tip = $('#tip');
+  $$('.bar-row[data-tip]').forEach(function (r) {
+    r.addEventListener('mousemove', function (e) { tip.textContent = r.getAttribute('data-tip'); tip.style.left = Math.min(innerWidth - 280, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.classList.add('on'); });
+    r.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
+  });
+
+  /* ---------------------------------------------------------------- bottleneck ring moves down when View 2 enters */
+  (function () {
+    var ring = $('#bnRing'), stack = $('#bnStack'), rowsB = $$('.bn-row', stack);
+    function place(i) { var b = rowsB[i].querySelector('.bn-bar').getBoundingClientRect(), sr = stack.getBoundingClientRect(); ring.style.left = (b.left - sr.left - 6) + 'px'; ring.style.width = (b.width + 12) + 'px'; ring.style.height = (b.height + 12) + 'px'; ring.style.top = '0px'; ring.style.transform = 'translateY(' + (b.top - sr.top - 6) + 'px)'; }
+    var at = 0;
+    function go(i) { at = i; place(i); }
+    go(0);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { place(at); });
+    if ('ResizeObserver' in window) new ResizeObserver(function () { place(at); }).observe(stack);
+    if (reduce || isStatic) { go(2); return; }
+    var done = false;
+    new IntersectionObserver(function (es) {
+      if (!es[0].isIntersecting || done) return; done = true;
+      setTimeout(function () { go(1); }, 500); setTimeout(function () { go(2); }, 1700);
+    }, { threshold: .5 }).observe($('#bnFig'));
+  })();
+
+  /* ---------------------------------------------------------------- swap System 0 cartridges */
+  (function () {
+    var slot = $('#swSlot');
+    var C = [['sharpa', 'System 0 · Sharpa Wave', 'tactile fingertips'], ['leap', 'System 0 · LEAP Hand', 'low-cost, 16 DoF'], ['allegro', 'System 0 · Allegro', 'four fingers'], ['xhand', 'System 0 · XHAND1', 'joint torque from current']];
+    slot.innerHTML = C.map(function (c) { return '<div class="sw-cart"><div><b>' + c[1] + '</b><span>' + c[2] + '</span></div><img src="assets/hands/' + c[0] + '.png" alt=""></div>'; }).join('');
+    var carts = $$('.sw-cart', slot), i = 0; carts[0].classList.add('on');
+    if (reduce || isStatic) return;
+    setInterval(function () {
+      var a = carts[i]; a.classList.remove('on'); a.classList.add('out');
+      setTimeout(function () { a.classList.remove('out'); }, 600);
+      i = (i + 1) % carts.length; carts[i].classList.add('on');
+    }, 2600);
+  })();
+
+  /* ---------------------------------------------------------------- copy bibtex */
+  $('#copyBtn').addEventListener('click', function () {
+    var txt = $('#bib').textContent.replace(/^Copy/, '');
+    var b = this; function ok() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok, function () {});
+  });
+
+  /* ---------------------------------------------------------------- hero scope (canvas) */
+  (function () {
+    var cv = $('#scope'); if (!cv) return;
+    var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = 1, C = {};
+    function readColors() { ['--s2','--s1','--s0','--hi','--muted','--line','--strong','--text','--card','--bad'].forEach(function (k) { C[k] = css(k); }); }
+    readColors(); themeListeners.push(function () { readColors(); if (reduce || isStatic || DT != null) draw(simT); });
+    function size() { var r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size(); addEventListener('resize', function () { size(); if (reduce || isStatic || DT != null) draw(simT); });
+
+    // simulation state, all in visual seconds
+    var V = 70;               // px per second
+    var P2 = 3.4, P1 = 0.85, H1 = 1.5, P0 = 1 / 28; // S2 event period, S1 replan period, chunk horizon, S0 tick period
+    var tasks = ['grasp mug', 'reorient in hand', 'insert peg', 'hand over', 'open lid', 'pinch handle'];
+    var ev2 = [], ev1 = [], ev0 = [], slips = [], flows = [];
+    var next2 = 0, next1 = 0, next0 = 0, nextSlip = 0.7, ti = 0, corr = 0;
+    var rng = (function () { var s = 7; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+    function simTo(t) {
+      while (next2 <= t) { ev2.push({ t: next2, lab: tasks[ti++ % tasks.length] }); flows.push({ t: next2, from: 0, to: 1, c: '--s2', dur: .45 }); next2 += P2; }
+      while (next1 <= t) { ev1.push({ t: next1 }); flows.push({ t: next1, from: 1, to: 2, c: '--s1', dur: .3 }); next1 += P1; }
+      while (nextSlip <= t) { slips.push({ t: nextSlip, a: .6 + rng() * .4 }); flows.push({ t: nextSlip, from: 3, to: 2, c: '--hi', dur: .12 }); nextSlip += 1.2 + rng() * 1.6; }
+      while (next0 <= t) {
+        // correction magnitude spikes right after a slip, decays fast: S0 absorbs it
+        var m = 0.18 + 0.08 * Math.sin(next0 * 9);
+        for (var i = slips.length - 1; i >= 0 && i >= slips.length - 3; i--) { var dt = next0 - slips[i].t - 0.06; if (dt >= 0 && dt < 0.6) m += slips[i].a * Math.exp(-dt * 7); }
+        ev0.push({ t: next0, m: Math.min(1, m) }); next0 += P0;
+      }
+      var cut = t - (W / V) - 2;
+      while (ev0.length && ev0[0].t < cut) ev0.shift();
+      while (ev1.length && ev1[0].t + H1 < cut) ev1.shift();
+      while (ev2.length && ev2[0].t < cut - 2) ev2.shift();
+      while (slips.length > 6 && slips[0].t < cut) slips.shift();
+      while (flows.length && flows[0].t < t - 2) flows.shift();
+    }
+    function force(t) { var f = .45 + .12 * Math.sin(t * 1.7) + .06 * Math.sin(t * 5.3 + 1) + .03 * Math.sin(t * 13.1); for (var i = 0; i < slips.length; i++) { var d = t - slips[i].t; if (d >= 0 && d < .5) f -= slips[i].a * .45 * Math.exp(-d * 8) * Math.cos(d * 24); } return f; }
+    function lanes() {
+      var top = 14, labH = 0, n = 4, gap = 8, lh = (H - top - 10 - gap * (n - 1)) / n;
+      var L = []; for (var i = 0; i < n; i++) L.push({ y: top + i * (lh + gap), h: lh }); return L;
+    }
+    function draw(now) {
+      ctx.clearRect(0, 0, W, H);
+      var L = lanes(), nowX = Math.round(W * 0.8), x0 = 0;
+      function X(t) { return nowX - (now - t) * V; }
+      var names = [['S2 · task', 'periodic or on events', '--s2'], ['S1 · motion', 'chunks · replan 1–10 Hz', '--s1'], ['S0 · execution', '20 Hz–1 kHz', '--s0'], ['hand–object force', 'contact signal', '--hi']];
+      // lane backgrounds
+      L.forEach(function (l, i) {
+        ctx.fillStyle = C[names[i][2]]; ctx.globalAlpha = .07; ctx.fillRect(0, l.y, W, l.h); ctx.globalAlpha = 1;
+        ctx.strokeStyle = C['--line']; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, l.y + l.h + .5); ctx.lineTo(W, l.y + l.h + .5); ctx.stroke();
+      });
+      // future region
+      ctx.fillStyle = C['--card']; ctx.globalAlpha = .55; ctx.fillRect(nowX, 0, W - nowX, H); ctx.globalAlpha = 1;
+      // S2 events
+      var l2 = L[0];
+      ev2.forEach(function (e) {
+        var x = X(e.t); if (x < -200 || x > W) return;
+        var cy = l2.y + l2.h * .62;
+        ctx.fillStyle = C['--s2']; ctx.beginPath(); ctx.moveTo(x, cy - 9); ctx.lineTo(x + 9, cy); ctx.lineTo(x, cy + 9); ctx.lineTo(x - 9, cy); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = C['--s2']; ctx.globalAlpha = .35; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x + 9, cy); ctx.lineTo(x + P2 * V - 9, cy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        ctx.font = '700 12px ' + css('--courier'); ctx.fillStyle = C['--strong']; ctx.fillText(e.lab, x + 14, cy - 8);
+      });
+      // S1 chunks: chunk j is issued at replan j*P1 and planned until j*P1+H1. It is executed until the next replan,
+      // which replaces its unexecuted tail (dashed outline, fading out once). Drawn from time alone, so frames never toggle.
+      var l1 = L[1], yy = l1.y + l1.h * .38, hh = l1.h * .3;
+      for (var j = Math.max(0, Math.floor((now - nowX / V - H1) / P1)); j * P1 <= now; j++) {
+        var ts = j * P1, tr = (j + 1) * P1, te = ts + H1, xs = X(ts), xr = X(Math.min(tr, now)), xe = X(te);
+        ctx.fillStyle = C['--s1']; ctx.globalAlpha = .85; ctx.fillRect(xs, yy, Math.max(0, xr - xs - 2), hh); ctx.globalAlpha = 1;
+        ctx.fillStyle = C['--card']; for (var s = xs + 7; s < xr - 4; s += 7) ctx.fillRect(s, yy + hh * .35, 1.5, hh * .3);
+        ctx.strokeStyle = C['--s1']; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2;
+        if (tr > now) ctx.strokeRect(xr, yy + .5, Math.max(0, xe - xr), hh - 1);
+        else { var age = now - tr; if (age < .6) { ctx.globalAlpha = 1 - age / .6; ctx.strokeRect(X(tr), yy - hh * .62, Math.max(0, xe - X(tr)), hh * .5); ctx.globalAlpha = 1; } }
+        ctx.setLineDash([]);
+      }
+      // S0 ticks
+      var l0 = L[2], mid0 = l0.y + l0.h / 2;
+      ctx.strokeStyle = C['--s0']; ctx.lineWidth = 1.6; ctx.beginPath();
+      ev0.forEach(function (e) { var x = X(e.t); if (x < 0 || x > nowX) return; var a = e.m * l0.h * .44; ctx.moveTo(x, mid0 - a); ctx.lineTo(x, mid0 + a); });
+      ctx.stroke();
+      // contact force trace
+      var lf = L[3]; ctx.strokeStyle = C['--text']; ctx.globalAlpha = .75; ctx.lineWidth = 1.5; ctx.beginPath();
+      var dts = 1 / V, k0 = Math.ceil((now - nowX / V) / dts), k1 = Math.floor(now / dts), first = true; for (var k = k0; k <= k1 + 1; k++) { var t = Math.min(k * dts, now), x = nowX - (now - t) * V, y = lf.y + lf.h * (1 - force(t)); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      slips.forEach(function (s) { var x = X(s.t); if (x < 0 || x > nowX) return; ctx.fillStyle = C['--hi']; ctx.beginPath(); ctx.arc(x, lf.y + lf.h * .82, 5, 0, 7); ctx.fill(); ctx.font = '700 11px ' + css('--mono'); ctx.fillStyle = C['--strong']; ctx.fillText('slip', x + 8, lf.y + lf.h * .82 + 4); });
+      // flows between lanes at the now line
+      flows.forEach(function (f) {
+        var p = (now - f.t) / f.dur; if (p < 0 || p > 1) return;
+        var ya = L[f.from].y + L[f.from].h / 2, yb = L[f.to].y + L[f.to].h / 2, y = ya + (yb - ya) * p;
+        var x = X(f.t);
+        ctx.strokeStyle = C[f.c]; ctx.globalAlpha = .5; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, ya); ctx.lineTo(x, y); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = C[f.c]; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill();
+      });
+      // now line
+      ctx.strokeStyle = C['--strong']; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(nowX + .5, 0); ctx.lineTo(nowX + .5, H); ctx.stroke();
+      ctx.font = '700 11px ' + css('--mono'); ctx.fillStyle = C['--strong']; ctx.fillText('NOW', nowX + 6, H - 8);
+      // labels with a backing plate
+      L.forEach(function (l, i) {
+        ctx.font = '700 12.5px ' + css('--mono'); var w1 = ctx.measureText(names[i][0]).width;
+        ctx.font = '500 11px ' + css('--mono'); var w2 = ctx.measureText(names[i][1]).width;
+        ctx.fillStyle = C['--card']; ctx.globalAlpha = .9; ctx.fillRect(6, l.y + 5, Math.max(w1, w2) + 14, 36); ctx.globalAlpha = 1;
+        ctx.fillStyle = C[names[i][2] === '--hi' ? '--strong' : names[i][2]]; ctx.font = '700 12.5px ' + css('--mono'); ctx.fillText(names[i][0], 12, l.y + 20);
+        ctx.fillStyle = C['--muted']; ctx.font = '500 11px ' + css('--mono'); ctx.fillText(names[i][1], 12, l.y + 35);
+      });
+    }
+    var t0 = null, simT = 0, visible = true;
+    simT = W / V + 1; simTo(simT); // prefill history so the first frame is full
+    function frame(ts) {
+      if (t0 === null) t0 = ts - simT * 1000;
+      var now = (ts - t0) / 1000; simTo(now); draw(now);
+      if (visible) requestAnimationFrame(frame); else t0 = null, simT = now;
+    }
+    if (DT != null) { simT += DT; simTo(simT); draw(simT); return; }
+    if (reduce || isStatic) { draw(simT); return; }
+    new IntersectionObserver(function (es) { var v = es[0].isIntersecting; if (v && !visible) { visible = true; requestAnimationFrame(frame); } visible = v; }).observe(cv);
+    requestAnimationFrame(frame);
+  })();
+  // hero backdrop video: plays only while the hero is on screen; reduced motion keeps the poster
+  (function () {
+    var v = document.getElementById('heroVid'); if (!v) return;
+    if (reduce || isStatic || DT != null || !('IntersectionObserver' in window)) return;
+    v.preload = 'auto'; v.classList.add('drift');
+    new IntersectionObserver(function (es) {
+      if (es[0].isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+    }, { threshold: 0 }).observe(v.parentNode);
+  })();
+  // v4: analogy video plays only while visible; reduced motion keeps the poster (user can press play)
+  (function () {
+    var v = document.getElementById('anVid'); if (!v) return;
+    if (reduce || isStatic || !('IntersectionObserver' in window)) { v.controls = true; v.preload = 'none'; return; }
+    v.muted = true;
+    new IntersectionObserver(function (es) {
+      if (es[0].isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () { v.controls = true; }); } else v.pause();
+    }, { threshold: .25 }).observe(v);
+  })();
+})();
+</script>
+</body>
+</html>
